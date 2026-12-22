@@ -5,40 +5,123 @@
  * @format
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
+import React, { useMemo, useState } from 'react';
 import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import {
+  Card,
+  PaperProvider,
+  SegmentedButtons,
+  Surface,
+  Text,
+  useTheme,
+} from 'react-native-paper';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
+import { getTheme, type ThemeMode } from './src/theme';
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+  const systemColorScheme = useColorScheme();
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+
+  const isDark =
+    themeMode === 'system'
+      ? systemColorScheme === 'dark'
+      : themeMode === 'dark';
+
+  const theme = useMemo(() => getTheme(isDark), [isDark]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+      <PaperProvider theme={theme}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <AppContent
+          isDark={isDark}
+          themeMode={themeMode}
+          onThemeModeChange={setThemeMode}
+        />
+      </PaperProvider>
     </SafeAreaProvider>
   );
 }
 
-function AppContent() {
+type AppContentProps = {
+  isDark: boolean;
+  themeMode: ThemeMode;
+  onThemeModeChange: (mode: ThemeMode) => void;
+};
+
+function AppContent({
+  isDark,
+  themeMode,
+  onThemeModeChange,
+}: AppContentProps) {
   const safeAreaInsets = useSafeAreaInsets();
+  const theme = useTheme();
 
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
+    <Surface
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.colors.background,
+          paddingTop: safeAreaInsets.top + 24,
+          paddingBottom: safeAreaInsets.bottom + 24,
+          paddingLeft: safeAreaInsets.left + 20,
+          paddingRight: safeAreaInsets.right + 20,
+        },
+      ]}
+    >
+      <View style={styles.header}>
+        <Text variant="headlineMedium" style={{ color: theme.colors.onBackground }}>
+          PrivacyFirstKeyboard
+        </Text>
+        <Text
+          variant="bodyMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          Source Serif 4 typography with Material Design 3 theming.
+        </Text>
+      </View>
+
+      <Card mode="outlined" style={styles.card}>
+        <Card.Content style={styles.cardContent}>
+          <Text variant="titleMedium">Appearance</Text>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            Active mode: {isDark ? 'Dark' : 'Light'} ({themeMode})
+          </Text>
+          <SegmentedButtons
+            value={themeMode}
+            onValueChange={value => onThemeModeChange(value as ThemeMode)}
+            buttons={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+          />
+        </Card.Content>
+      </Card>
+    </Surface>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    gap: 24,
+  },
+  header: {
+    gap: 8,
+  },
+  card: {
+    borderRadius: 16,
+  },
+  cardContent: {
+    gap: 12,
   },
 });
 

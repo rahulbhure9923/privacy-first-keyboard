@@ -78,6 +78,11 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.privacyfirstkeyboard"
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets', '../../assets']
+        }
+    }
     defaultConfig {
         applicationId "com.privacyfirstkeyboard"
         minSdkVersion rootProject.ext.minSdkVersion
