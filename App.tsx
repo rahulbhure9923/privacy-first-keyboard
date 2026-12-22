@@ -13,13 +13,12 @@ import {
   SegmentedButtons,
   Surface,
   Text,
-  useTheme,
 } from 'react-native-paper';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { getTheme, type ThemeMode } from './src/theme';
+import { getTheme, useAppTheme, type ThemeMode } from './src/theme';
 
 function App() {
   const systemColorScheme = useColorScheme();
@@ -58,7 +57,7 @@ function AppContent({
   onThemeModeChange,
 }: AppContentProps) {
   const safeAreaInsets = useSafeAreaInsets();
-  const theme = useTheme();
+  const theme = useAppTheme();
 
   return (
     <Surface

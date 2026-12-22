@@ -2,6 +2,7 @@ import {
   MD3DarkTheme,
   MD3LightTheme,
   configureFonts,
+  useTheme,
   type MD3Theme,
 } from 'react-native-paper';
 import type { MD3TypescaleKey } from 'react-native-paper/lib/typescript/types';
@@ -97,8 +98,13 @@ export const darkTheme: MD3Theme = {
   },
 };
 
+export type AppTheme = MD3Theme;
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export function getTheme(isDark: boolean): MD3Theme {
+export function useAppTheme(): AppTheme {
+  return useTheme<AppTheme>();
+}
+
+export function getTheme(isDark: boolean): AppTheme {
   return isDark ? darkTheme : lightTheme;
 }
