@@ -1,0 +1,301 @@
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppBar } from '../components/AppBar';
+import { KeyboardPreview } from '../components/KeyboardPreview';
+import { RadioRow } from '../components/RadioRow';
+import {
+  DEFAULT_KEY_ORDER,
+  shuffleLetters,
+  useKeyboardSettings,
+  type ShuffleMode,
+} from '../hooks/useKeyboardSettings';
+import type { ScreenProps } from '../navigation/types';
+import {
+  FontFamily,
+  keyboardThemes,
+  useAppTheme,
+  type AppTheme,
+} from '../theme';
+
+const SHUFFLE_OPTIONS: {
+  mode: ShuffleMode;
+  title: string;
+  subtitle: string;
+}[] = [
+  {
+    mode: 'everyKey',
+    title: 'After every key',
+    subtitle: 'Strongest. Best for passwords.',
+  },
+  {
+    mode: 'onOpen',
+    title: 'Each time the keyboard opens',
+    subtitle: 'Lighter. Easier for everyday typing.',
+  },
+  {
+    mode: 'manual',
+    title: 'Only when I tap Shuffle',
+    subtitle: 'You decide when.',
+  },
+];
+
+export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { settings, updateSettings } = useKeyboardSettings();
+  const styles = useMemo(
+    () => makeStyles(theme, insets.top),
+    [theme, insets.top],
+  );
+
+  const [beforeOrder, setBeforeOrder] = useState(DEFAULT_KEY_ORDER);
+  const [currentOrder, setCurrentOrder] = useState('podwlcqkmsxvrngfazhutjyeib');
+  const [lastKey, setLastKey] = useState<string | null>('e');
+
+  const moveKeys = (tapped?: string) => {
+    const next = shuffleLetters(currentOrder, tapped);
+    setBeforeOrder(currentOrder);
+    setCurrentOrder(next);
+    setLastKey(tapped ?? null);
+  };
+
+  const handleSelectMode = (mode: ShuffleMode) => {
+    updateSettings({ shuffleMode: mode, shuffleEnabled: true });
+    setLastKey(null);
+    if (mode === 'onOpen') {
+      moveKeys();
+    }
+  };
+
+  const idleHint: Record<ShuffleMode, string> = {
+    everyKey: 'Tap any key below',
+    onOpen: 'Moved, as if you reopened it',
+    manual: 'Tap the shuffle icon below',
+  };
+
+  const trail =
+    settings.shuffleMode === 'everyKey' && lastKey
+      ? `You tapped ${lastKey}. See where it went.`
+      : idleHint[settings.shuffleMode];
+
+  const beforeRows = [
+    beforeOrder.slice(0, 10).split(''),
+    beforeOrder.slice(10, 19).split(''),
+    beforeOrder.slice(19).split(''),
+  ];
+
+  const kbTray = keyboardThemes[settings.theme].tray;
+
+  return (
+    <View style={styles.screen}>
+      <AppBar title="How shuffle works" onBack={navigation.goBack} />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <Text
+          variant="bodyMedium"
+          maxFontSizeMultiplier={1.3}
+          style={styles.intro}
+        >
+          The letters move to new spots, so finger positions can’t be turned
+          back into letters.
+        </Text>
+
+        <View style={styles.beforeBand}>
+          <View style={styles.beforeHeader}>
+            <Text
+              variant="titleSmall"
+              maxFontSizeMultiplier={1.3}
+              style={styles.beforeTitle}
+            >
+              Before
+            </Text>
+            <Text
+              variant="labelSmall"
+              accessibilityLiveRegion="polite"
+              maxFontSizeMultiplier={1.3}
+              style={styles.trailText}
+            >
+              {trail}
+            </Text>
+          </View>
+
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={styles.miniRows}
+          >
+            {beforeRows.map((row, idx) => (
+              <View key={idx} style={styles.miniRow}>
+                {row.map(ch => {
+                  const hot = ch === lastKey;
+                  return (
+                    <View
+                      key={ch}
+                      style={[
+                        styles.miniKey,
+                        {
+                          backgroundColor: hot
+                            ? theme.colors.primary
+                            : theme.colors.surface,
+                        },
+                      ]}
+                    >
+                      <Text
+                        maxFontSizeMultiplier={1.0}
+                        style={[
+                          styles.miniKeyText,
+                          {
+                            color: hot
+                              ? theme.colors.onPrimary
+                              : theme.colors.onSurface,
+                          },
+                        ]}
+                      >
+                        {ch}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="When to shuffle"
+          style={styles.radioGroup}
+        >
+          <Text
+            variant="titleSmall"
+            maxFontSizeMultiplier={1.3}
+            style={styles.sectionLabel}
+          >
+            When to shuffle
+          </Text>
+          {SHUFFLE_OPTIONS.map(opt => (
+            <RadioRow
+              key={opt.mode}
+              title={opt.title}
+              subtitle={opt.subtitle}
+              selected={settings.shuffleMode === opt.mode}
+              onPress={() => handleSelectMode(opt.mode)}
+            />
+          ))}
+        </View>
+
+        <Text
+          variant="bodySmall"
+          maxFontSizeMultiplier={1.3}
+          style={styles.note}
+        >
+          <Text style={styles.noteBold}>What it can’t hide.</Text> A clear
+          video of your screen still shows the letters. Shuffle protects against
+          people who only see your thumbs, motion or sound.
+        </Text>
+      </ScrollView>
+
+      <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
+        <KeyboardPreview
+          order={currentOrder}
+          shuffleOn
+          swapsOn={false}
+          swaps={settings.swaps}
+          highlightedKey={lastKey}
+          theme={settings.theme}
+          keyHeight={settings.keyHeight}
+          popups={settings.keyPopups}
+          onKey={ch => {
+            if (settings.shuffleMode === 'everyKey' && /^[a-z]$/.test(ch)) {
+              moveKeys(ch);
+            }
+          }}
+          onToggleShuffle={() => moveKeys()}
+          onToggleSwaps={() => {}}
+        />
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (theme: AppTheme, topInset: number) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+      paddingTop: topInset,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingTop: 6,
+      paddingBottom: 12,
+      gap: 13,
+    },
+    intro: {
+      color: theme.colors.onSurfaceVariant,
+    },
+    beforeBand: {
+      marginHorizontal: -20,
+      backgroundColor: theme.colors.surfaceVariant,
+      paddingTop: 11,
+      paddingHorizontal: 20,
+      paddingBottom: 13,
+      gap: 9,
+    },
+    beforeHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 20,
+    },
+    beforeTitle: {
+      color: theme.colors.onBackground,
+    },
+    trailText: {
+      color: theme.colors.secondary,
+    },
+    miniRows: {
+      gap: 4,
+    },
+    miniRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    miniKey: {
+      width: 30,
+      height: 24,
+      borderRadius: 5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    miniKeyText: {
+      fontFamily: FontFamily.medium,
+      fontWeight: 'normal',
+      fontSize: 14,
+      lineHeight: 16,
+    },
+    radioGroup: {
+      flexDirection: 'column',
+    },
+    sectionLabel: {
+      color: theme.colors.onSurfaceVariant,
+      paddingBottom: 4,
+    },
+    note: {
+      color: theme.colors.onBackground,
+    },
+    noteBold: {
+      fontFamily: FontFamily.semibold,
+      fontWeight: 'normal',
+      color: theme.colors.onBackground,
+    },
+  });

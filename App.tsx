@@ -1,127 +1,61 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
-import React, { useMemo, useState } from 'react';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { StatusBar, useColorScheme } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
-  Card,
-  PaperProvider,
-  SegmentedButtons,
-  Surface,
-  Text,
-} from 'react-native-paper';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-import { getTheme, useAppTheme, type ThemeMode } from './src/theme';
+  KeyboardSettingsProvider,
+  useKeyboardSettings,
+} from './src/hooks/useKeyboardSettings';
+import type { RootStackParamList } from './src/navigation/types';
+import { MenuScreen } from './src/screens/MenuScreen';
+import { Setup1Screen } from './src/screens/Setup1Screen';
+import { Setup2Screen } from './src/screens/Setup2Screen';
+import { Setup3Screen } from './src/screens/Setup3Screen';
+import { ShuffleScreen } from './src/screens/ShuffleScreen';
+import { SwapsScreen } from './src/screens/SwapsScreen';
+import { ThemesScreen } from './src/screens/ThemesScreen';
+import { TryScreen } from './src/screens/TryScreen';
+import { getTheme } from './src/theme';
 
-function App() {
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function AppNavigator() {
+  const { setupCompleted } = useKeyboardSettings();
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator
+        initialRouteName={setupCompleted ? 'Menu' : 'Setup1'}
+        screenOptions={{ headerShown: false }}
+      >
+        <Stack.Screen name="Setup1" component={Setup1Screen} />
+        <Stack.Screen name="Setup2" component={Setup2Screen} />
+        <Stack.Screen name="Setup3" component={Setup3Screen} />
+        <Stack.Screen name="Menu" component={MenuScreen} />
+        <Stack.Screen name="Swaps" component={SwapsScreen} />
+        <Stack.Screen name="Shuffle" component={ShuffleScreen} />
+        <Stack.Screen name="Themes" component={ThemesScreen} />
+        <Stack.Screen name="Try" component={TryScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
   const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
-
-  const isDark =
-    themeMode === 'system'
-      ? systemColorScheme === 'dark'
-      : themeMode === 'dark';
-
+  const isDark = systemColorScheme === 'dark';
   const theme = useMemo(() => getTheme(isDark), [isDark]);
 
   return (
     <SafeAreaProvider>
       <PaperProvider theme={theme}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-        <AppContent
-          isDark={isDark}
-          themeMode={themeMode}
-          onThemeModeChange={setThemeMode}
-        />
+        <KeyboardSettingsProvider>
+          <AppNavigator />
+        </KeyboardSettingsProvider>
       </PaperProvider>
     </SafeAreaProvider>
   );
 }
-
-type AppContentProps = {
-  isDark: boolean;
-  themeMode: ThemeMode;
-  onThemeModeChange: (mode: ThemeMode) => void;
-};
-
-function AppContent({
-  isDark,
-  themeMode,
-  onThemeModeChange,
-}: AppContentProps) {
-  const safeAreaInsets = useSafeAreaInsets();
-  const theme = useAppTheme();
-
-  return (
-    <Surface
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.background,
-          paddingTop: safeAreaInsets.top + 24,
-          paddingBottom: safeAreaInsets.bottom + 24,
-          paddingLeft: safeAreaInsets.left + 20,
-          paddingRight: safeAreaInsets.right + 20,
-        },
-      ]}
-    >
-      <View style={styles.header}>
-        <Text variant="headlineMedium" style={{ color: theme.colors.onBackground }}>
-          PrivacyFirstKeyboard
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          Source Serif 4 typography with Material Design 3 theming.
-        </Text>
-      </View>
-
-      <Card mode="outlined" style={styles.card}>
-        <Card.Content style={styles.cardContent}>
-          <Text variant="titleMedium">Appearance</Text>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            Active mode: {isDark ? 'Dark' : 'Light'} ({themeMode})
-          </Text>
-          <SegmentedButtons
-            value={themeMode}
-            onValueChange={value => onThemeModeChange(value as ThemeMode)}
-            buttons={[
-              { value: 'system', label: 'System' },
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-            ]}
-          />
-        </Card.Content>
-      </Card>
-    </Surface>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    gap: 24,
-  },
-  header: {
-    gap: 8,
-  },
-  card: {
-    borderRadius: 16,
-  },
-  cardContent: {
-    gap: 12,
-  },
-});
-
-export default App;
