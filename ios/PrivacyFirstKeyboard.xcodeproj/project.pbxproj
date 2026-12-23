@@ -11,18 +11,11 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
-		A1B2C3D4E5F6000100000001 /* SourceSerif4-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000001 /* SourceSerif4-Black.ttf */; };
-		A1B2C3D4E5F6000100000002 /* SourceSerif4-BlackIt.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000002 /* SourceSerif4-BlackIt.ttf */; };
-		A1B2C3D4E5F6000100000003 /* SourceSerif4-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000003 /* SourceSerif4-Bold.ttf */; };
-		A1B2C3D4E5F6000100000004 /* SourceSerif4-BoldIt.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000004 /* SourceSerif4-BoldIt.ttf */; };
-		A1B2C3D4E5F6000100000005 /* SourceSerif4-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000005 /* SourceSerif4-ExtraLight.ttf */; };
-		A1B2C3D4E5F6000100000006 /* SourceSerif4-ExtraLightIt.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000006 /* SourceSerif4-ExtraLightIt.ttf */; };
-		A1B2C3D4E5F6000100000007 /* SourceSerif4-It.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000007 /* SourceSerif4-It.ttf */; };
-		A1B2C3D4E5F6000100000008 /* SourceSerif4-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000008 /* SourceSerif4-Light.ttf */; };
-		A1B2C3D4E5F6000100000009 /* SourceSerif4-LightIt.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000009 /* SourceSerif4-LightIt.ttf */; };
-		A1B2C3D4E5F600010000000A /* SourceSerif4-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600020000000A /* SourceSerif4-Regular.ttf */; };
-		A1B2C3D4E5F600010000000B /* SourceSerif4-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600020000000B /* SourceSerif4-Semibold.ttf */; };
-		A1B2C3D4E5F600010000000C /* SourceSerif4-SemiboldIt.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600020000000C /* SourceSerif4-SemiboldIt.ttf */; };
+		A1B2C3D4E5F6000100000001 /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000001 /* Inter-Bold.ttf */; };
+		A1B2C3D4E5F6000100000002 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000002 /* Inter-Medium.ttf */; };
+		A1B2C3D4E5F6000100000003 /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000003 /* Inter-Regular.ttf */; };
+		A1B2C3D4E5F6000100000004 /* Inter-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000004 /* Inter-SemiBold.ttf */; };
+		A1B2C3D4E5F6000100000005 /* SpaceGrotesk-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000200000005 /* SpaceGrotesk-Bold.ttf */; };
 		94F7C9B714A718310DA6BE9C /* ReactHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = 512EBECF5434FD7A6AF7C967 /* ReactHeaders */;};
 		17CA21E30A8FFCB9D0FC1E35 /* ReactNativeHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = 920F69A9DF98D37C8308D020 /* ReactNativeHeaders */;};
 		69A7AB74931112BD2779B631 /* ReactNativeDependenciesHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = 8332BE36B9C49BD2E49347C1 /* ReactNativeDependenciesHeaders */;};
@@ -39,18 +32,11 @@
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = PrivacyFirstKeyboard/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = PrivacyFirstKeyboard/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = PrivacyFirstKeyboard/LaunchScreen.storyboard; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000200000001 /* SourceSerif4-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-Black.ttf"; path = "../assets/fonts/SourceSerif4-Black.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000002 /* SourceSerif4-BlackIt.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-BlackIt.ttf"; path = "../assets/fonts/SourceSerif4-BlackIt.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000003 /* SourceSerif4-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-Bold.ttf"; path = "../assets/fonts/SourceSerif4-Bold.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000004 /* SourceSerif4-BoldIt.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-BoldIt.ttf"; path = "../assets/fonts/SourceSerif4-BoldIt.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000005 /* SourceSerif4-ExtraLight.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-ExtraLight.ttf"; path = "../assets/fonts/SourceSerif4-ExtraLight.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000006 /* SourceSerif4-ExtraLightIt.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-ExtraLightIt.ttf"; path = "../assets/fonts/SourceSerif4-ExtraLightIt.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000007 /* SourceSerif4-It.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-It.ttf"; path = "../assets/fonts/SourceSerif4-It.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000008 /* SourceSerif4-Light.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-Light.ttf"; path = "../assets/fonts/SourceSerif4-Light.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F6000200000009 /* SourceSerif4-LightIt.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-LightIt.ttf"; path = "../assets/fonts/SourceSerif4-LightIt.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F600020000000A /* SourceSerif4-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-Regular.ttf"; path = "../assets/fonts/SourceSerif4-Regular.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F600020000000B /* SourceSerif4-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-Semibold.ttf"; path = "../assets/fonts/SourceSerif4-Semibold.ttf"; sourceTree = SOURCE_ROOT; };
-		A1B2C3D4E5F600020000000C /* SourceSerif4-SemiboldIt.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SourceSerif4-SemiboldIt.ttf"; path = "../assets/fonts/SourceSerif4-SemiboldIt.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000200000001 /* Inter-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-Bold.ttf"; path = "../assets/fonts/Inter-Bold.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000200000002 /* Inter-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-Medium.ttf"; path = "../assets/fonts/Inter-Medium.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000200000003 /* Inter-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-Regular.ttf"; path = "../assets/fonts/Inter-Regular.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000200000004 /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-SemiBold.ttf"; path = "../assets/fonts/Inter-SemiBold.ttf"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F6000200000005 /* SpaceGrotesk-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "SpaceGrotesk-Bold.ttf"; path = "../assets/fonts/SpaceGrotesk-Bold.ttf"; sourceTree = SOURCE_ROOT; };
 		074F3370C5D61C114F081477 /* ReactNativeSPM.xcconfig */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = text.xcconfig;
@@ -107,18 +93,11 @@
 		A1B2C3D4E5F6000300000001 /* Fonts */ = {
 			isa = PBXGroup;
 			children = (
-				A1B2C3D4E5F6000200000001 /* SourceSerif4-Black.ttf */,
-				A1B2C3D4E5F6000200000002 /* SourceSerif4-BlackIt.ttf */,
-				A1B2C3D4E5F6000200000003 /* SourceSerif4-Bold.ttf */,
-				A1B2C3D4E5F6000200000004 /* SourceSerif4-BoldIt.ttf */,
-				A1B2C3D4E5F6000200000005 /* SourceSerif4-ExtraLight.ttf */,
-				A1B2C3D4E5F6000200000006 /* SourceSerif4-ExtraLightIt.ttf */,
-				A1B2C3D4E5F6000200000007 /* SourceSerif4-It.ttf */,
-				A1B2C3D4E5F6000200000008 /* SourceSerif4-Light.ttf */,
-				A1B2C3D4E5F6000200000009 /* SourceSerif4-LightIt.ttf */,
-				A1B2C3D4E5F600020000000A /* SourceSerif4-Regular.ttf */,
-				A1B2C3D4E5F600020000000B /* SourceSerif4-Semibold.ttf */,
-				A1B2C3D4E5F600020000000C /* SourceSerif4-SemiboldIt.ttf */,
+				A1B2C3D4E5F6000200000001 /* Inter-Bold.ttf */,
+				A1B2C3D4E5F6000200000002 /* Inter-Medium.ttf */,
+				A1B2C3D4E5F6000200000003 /* Inter-Regular.ttf */,
+				A1B2C3D4E5F6000200000004 /* Inter-SemiBold.ttf */,
+				A1B2C3D4E5F6000200000005 /* SpaceGrotesk-Bold.ttf */,
 			);
 			name = Fonts;
 			sourceTree = "<group>";
@@ -220,18 +199,11 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
-				A1B2C3D4E5F6000100000001 /* SourceSerif4-Black.ttf in Resources */,
-				A1B2C3D4E5F6000100000002 /* SourceSerif4-BlackIt.ttf in Resources */,
-				A1B2C3D4E5F6000100000003 /* SourceSerif4-Bold.ttf in Resources */,
-				A1B2C3D4E5F6000100000004 /* SourceSerif4-BoldIt.ttf in Resources */,
-				A1B2C3D4E5F6000100000005 /* SourceSerif4-ExtraLight.ttf in Resources */,
-				A1B2C3D4E5F6000100000006 /* SourceSerif4-ExtraLightIt.ttf in Resources */,
-				A1B2C3D4E5F6000100000007 /* SourceSerif4-It.ttf in Resources */,
-				A1B2C3D4E5F6000100000008 /* SourceSerif4-Light.ttf in Resources */,
-				A1B2C3D4E5F6000100000009 /* SourceSerif4-LightIt.ttf in Resources */,
-				A1B2C3D4E5F600010000000A /* SourceSerif4-Regular.ttf in Resources */,
-				A1B2C3D4E5F600010000000B /* SourceSerif4-Semibold.ttf in Resources */,
-				A1B2C3D4E5F600010000000C /* SourceSerif4-SemiboldIt.ttf in Resources */,
+				A1B2C3D4E5F6000100000001 /* Inter-Bold.ttf in Resources */,
+				A1B2C3D4E5F6000100000002 /* Inter-Medium.ttf in Resources */,
+				A1B2C3D4E5F6000100000003 /* Inter-Regular.ttf in Resources */,
+				A1B2C3D4E5F6000100000004 /* Inter-SemiBold.ttf in Resources */,
+				A1B2C3D4E5F6000100000005 /* SpaceGrotesk-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
