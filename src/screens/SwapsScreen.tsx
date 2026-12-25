@@ -264,7 +264,6 @@ export function SwapsScreen({ navigation }: ScreenProps<'Swaps'>) {
           highlightedKey={fromKey}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
-          popups={settings.keyPopups}
           onKey={ch => handleKeyPress(ch)}
           onToggleShuffle={() => {}}
           onToggleSwaps={() =>

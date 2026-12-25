@@ -238,7 +238,6 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
           swaps={activeSwaps}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
-          popups={settings.keyPopups}
           onKey={handleKey}
           onToggleShuffle={() => {
             setShuffleOn(prev => !prev);

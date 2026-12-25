@@ -16,7 +16,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.TextView
 import org.json.JSONObject
 import kotlin.random.Random
@@ -37,7 +36,6 @@ class PrivacyKeyboardService : InputMethodService() {
   private data class Settings(
     val theme: String = "classic",
     val keyHeight: String = "normal",
-    val keyPopups: Boolean = false,
     val shuffleEnabled: Boolean = true,
     val shuffleMode: String = "everyKey",
     val swapsEnabled: Boolean = false,
@@ -53,8 +51,12 @@ class PrivacyKeyboardService : InputMethodService() {
   private var swapsOn = false
   private var shift = false
   private var sym = false
+  private data class CharKeyViews(val label: TextView, val dot: View)
+
   private var rootContainer: LinearLayout? = null
-  private var activePopup: PopupWindow? = null
+  private val charKeyViews = mutableListOf<CharKeyViews>()
+  private var shiftKeyView: FrameLayout? = null
+  private var shiftLabelView: TextView? = null
   private var navBottomInset: Int = 0
 
   override fun onCreateInputView(): View {
@@ -100,11 +102,6 @@ class PrivacyKeyboardService : InputMethodService() {
     renderKeyboard()
   }
 
-  override fun onFinishInputView(finishingInput: Boolean) {
-    dismissPopup()
-    super.onFinishInputView(finishingInput)
-  }
-
   private fun loadSettings() {
     val prefs = getSharedPreferences("privacy_keyboard_prefs", Context.MODE_PRIVATE)
     val raw = prefs.getString("keyboard_settings_v1", null) ?: return
@@ -123,7 +120,6 @@ class PrivacyKeyboardService : InputMethodService() {
       settings = Settings(
         theme = json.optString("theme", "classic"),
         keyHeight = json.optString("keyHeight", "normal"),
-        keyPopups = json.optBoolean("keyPopups", false),
         shuffleEnabled = json.optBoolean("shuffleEnabled", true),
         shuffleMode = json.optString("shuffleMode", "everyKey"),
         swapsEnabled = json.optBoolean("swapsEnabled", false),
@@ -225,6 +221,9 @@ class PrivacyKeyboardService : InputMethodService() {
   private fun renderKeyboard() {
     val root = rootContainer ?: return
     root.removeAllViews()
+    charKeyViews.clear()
+    shiftKeyView = null
+    shiftLabelView = null
 
     val t = themeFor(settings.theme)
     val h = keyHeightPx()
@@ -275,9 +274,8 @@ class PrivacyKeyboardService : InputMethodService() {
       ).apply { bottomMargin = rowGap }
     }
     for (i in 0 until 10) {
-      val ch = chars[i].toString()
       row1.addView(
-        buildCharKey(ch, keyW, h, t, if (i < 9) keyGap else 0),
+        buildCharKey(i, keyW, h, t, if (i < 9) keyGap else 0),
       )
     }
     root.addView(row1)
@@ -292,9 +290,8 @@ class PrivacyKeyboardService : InputMethodService() {
       ).apply { bottomMargin = rowGap }
     }
     for (i in 10 until 19) {
-      val ch = chars[i].toString()
       row2.addView(
-        buildCharKey(ch, keyW, h, t, if (i < 18) keyGap else 0),
+        buildCharKey(i, keyW, h, t, if (i < 18) keyGap else 0),
       )
     }
     root.addView(row2)
@@ -319,9 +316,13 @@ class PrivacyKeyboardService : InputMethodService() {
         edgeColor = t.edge,
         fontSizeSp = 20f,
         rightMargin = 0,
+        onCreated = { key, tv, _ ->
+          shiftKeyView = key
+          shiftLabelView = tv
+        },
       ) {
         shift = !shift
-        renderKeyboard()
+        updateCharKeys()
       },
     )
     val row3Middle = LinearLayout(this).apply {
@@ -330,9 +331,8 @@ class PrivacyKeyboardService : InputMethodService() {
       layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
     for (i in 19 until 26) {
-      val ch = chars[i].toString()
       row3Middle.addView(
-        buildCharKey(ch, keyW, h, t, if (i < 25) keyGap else 0),
+        buildCharKey(i, keyW, h, t, if (i < 25) keyGap else 0),
       )
     }
     row3.addView(row3Middle)
@@ -499,13 +499,31 @@ class PrivacyKeyboardService : InputMethodService() {
     return btn
   }
 
+  private fun updateCharKeys() {
+    val chars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+    for (i in 0 until charKeyViews.size) {
+      val ch = chars[i].toString()
+      val views = charKeyViews[i]
+      views.label.text = if (!sym && shift) ch.uppercase() else ch
+      views.dot.visibility =
+        if (!sym && swapsOn && settings.swaps.containsKey(ch)) View.VISIBLE else View.GONE
+    }
+    val t = themeFor(settings.theme)
+    (shiftKeyView?.background as? GradientDrawable)?.setColor(
+      if (shift) t.activeKey else t.specialKey,
+    )
+    shiftLabelView?.setTextColor(if (shift) t.activeText else t.text)
+  }
+
   private fun buildCharKey(
-    ch: String,
+    index: Int,
     width: Int,
     height: Int,
     t: ThemeColors,
     rightMargin: Int,
   ): View {
+    val chars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+    val ch = chars[index].toString()
     val label = if (!sym && shift) ch.uppercase() else ch
     val hasSwap = !sym && swapsOn && settings.swaps.containsKey(ch)
     return buildKeyCap(
@@ -517,20 +535,24 @@ class PrivacyKeyboardService : InputMethodService() {
       edgeColor = t.edge,
       fontSizeSp = 21f,
       rightMargin = rightMargin,
-      dotColor = if (hasSwap) t.dot else null,
-      popupBg = if (settings.keyPopups) t.key else null,
-      popupText = if (settings.keyPopups) t.text else null,
+      dotColor = t.dot,
+      dotVisible = hasSwap,
+      onCreated = { _, tv, dot ->
+        if (dot != null) charKeyViews.add(CharKeyViews(tv, dot))
+      },
     ) {
-      var out = if (!sym && swapsOn) settings.swaps[ch] ?: ch else ch
+      val currentChars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+      val currentCh = currentChars[index].toString()
+      var out = if (!sym && swapsOn) settings.swaps[currentCh] ?: currentCh else currentCh
       if (shift && !sym) {
         out = out.uppercase()
       }
       shift = false
       currentInputConnection?.commitText(out, 1)
       if (shuffleOn && settings.shuffleMode == "everyKey" && !sym) {
-        order = shuffleLetters(order, ch[0])
+        order = shuffleLetters(order, currentCh[0])
       }
-      renderKeyboard()
+      updateCharKeys()
     }
   }
 
@@ -545,8 +567,8 @@ class PrivacyKeyboardService : InputMethodService() {
     rightMargin: Int,
     weight: Float = 0f,
     dotColor: Int? = null,
-    popupBg: Int? = null,
-    popupText: Int? = null,
+    dotVisible: Boolean = false,
+    onCreated: ((FrameLayout, TextView, View?) -> Unit)? = null,
     onPress: () -> Unit,
   ): View {
     val radius = dp(7f).toFloat()
@@ -589,12 +611,14 @@ class PrivacyKeyboardService : InputMethodService() {
     }
     key.addView(tv)
 
+    var dotView: View? = null
     if (dotColor != null) {
       val dot = View(this).apply {
         background = GradientDrawable().apply {
           shape = GradientDrawable.OVAL
           setColor(dotColor)
         }
+        visibility = if (dotVisible) View.VISIBLE else View.GONE
         layoutParams = FrameLayout.LayoutParams(dp(6f), dp(6f)).apply {
           gravity = Gravity.TOP or Gravity.END
           topMargin = dp(4f)
@@ -602,57 +626,24 @@ class PrivacyKeyboardService : InputMethodService() {
         }
       }
       key.addView(dot)
+      dotView = dot
     }
 
-    key.setOnTouchListener { v, event ->
+    onCreated?.invoke(key, tv, dotView)
+
+    key.setOnTouchListener { _, event ->
       when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN -> {
-          if (popupBg != null && popupText != null) {
-            showKeyPopup(v, label, popupBg, popupText)
-          }
-          true
-        }
+        MotionEvent.ACTION_DOWN -> true
         MotionEvent.ACTION_UP -> {
-          dismissPopup()
           onPress()
           true
         }
-        MotionEvent.ACTION_CANCEL -> {
-          dismissPopup()
-          true
-        }
+        MotionEvent.ACTION_CANCEL -> true
         else -> false
       }
     }
 
     edge.addView(key)
     return edge
-  }
-
-  private fun showKeyPopup(anchor: View, label: String, bg: Int, textColor: Int) {
-    dismissPopup()
-    val w = dp(49f)
-    val h = dp(52f)
-    val tv = TextView(this).apply {
-      text = label
-      setTextColor(textColor)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-      gravity = Gravity.CENTER
-      background = GradientDrawable().apply {
-        setColor(bg)
-        cornerRadius = dp(10f).toFloat()
-        setStroke(dp(1f), Color.argb(60, 107, 95, 85))
-      }
-    }
-    val popup = PopupWindow(tv, w, h, false)
-    val xOff = (anchor.width - w) / 2
-    val yOff = -(anchor.height + h + dp(4f))
-    popup.showAsDropDown(anchor, xOff, yOff)
-    activePopup = popup
-  }
-
-  private fun dismissPopup() {
-    activePopup?.dismiss()
-    activePopup = null
   }
 }

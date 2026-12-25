@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { FontFamily, useAppTheme } from '../theme';
+import { FontFamily } from '../theme';
 
 type KeyCapProps = {
   label?: string;
@@ -15,9 +15,6 @@ type KeyCapProps = {
   dotColor?: string;
   swapTarget?: string;
   swapTargetColor?: string;
-  showPopup?: boolean;
-  popupBackground?: string;
-  popupTextColor?: string;
   accessibilityLabel: string;
   onPress: () => void;
 };
@@ -34,40 +31,11 @@ export function KeyCap({
   dotColor,
   swapTarget,
   swapTargetColor,
-  showPopup = false,
-  popupBackground,
-  popupTextColor,
   accessibilityLabel,
   onPress,
 }: KeyCapProps) {
-  const theme = useAppTheme();
-
   return (
     <View style={styles.wrapper}>
-      {showPopup && label ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.popup,
-            {
-              bottom: height + 4,
-              left: (width - 49) / 2,
-              backgroundColor: popupBackground ?? backgroundColor,
-              borderColor: theme.colors.outline,
-            },
-          ]}
-        >
-          <Text
-            maxFontSizeMultiplier={1.1}
-            style={[
-              styles.popupText,
-              { color: popupTextColor ?? textColor },
-            ]}
-          >
-            {label}
-          </Text>
-        </View>
-      ) : null}
       <View
         style={[
           styles.edge,
@@ -154,21 +122,5 @@ const styles = StyleSheet.create({
     fontWeight: 'normal',
     fontSize: 12,
     lineHeight: 14,
-  },
-  popup: {
-    position: 'absolute',
-    width: 49,
-    height: 52,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-  },
-  popupText: {
-    fontFamily: FontFamily.medium,
-    fontWeight: 'normal',
-    fontSize: 28,
-    lineHeight: 32,
   },
 });

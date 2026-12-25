@@ -24,7 +24,6 @@ export const DEFAULT_KEY_ORDER = 'qwertyuiopasdfghjklzxcvbnm';
 export type KeyboardSettings = {
   theme: KeyboardThemeName;
   keyHeight: KeyHeight;
-  keyPopups: boolean;
   shuffleEnabled: boolean;
   shuffleMode: ShuffleMode;
   swapsEnabled: boolean;
@@ -34,7 +33,6 @@ export type KeyboardSettings = {
 const DEFAULT_SETTINGS: KeyboardSettings = {
   theme: 'classic',
   keyHeight: 'normal',
-  keyPopups: false,
   shuffleEnabled: true,
   shuffleMode: 'everyKey',
   swapsEnabled: false,

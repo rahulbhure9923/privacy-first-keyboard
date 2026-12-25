@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
-import { SwitchRow } from '../components/SwitchRow';
 import {
   DEFAULT_KEY_ORDER,
   useKeyboardSettings,
@@ -195,13 +194,6 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
             })}
           </View>
         </View>
-
-        <SwitchRow
-          label="Key popups"
-          subtitle="Off is safer. The enlarged letter can show what you type."
-          checked={settings.keyPopups}
-          onToggle={() => updateSettings({ keyPopups: !settings.keyPopups })}
-        />
       </ScrollView>
 
       <View style={styles.kbWrap}>
@@ -212,7 +204,6 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
           swaps={settings.swaps}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
-          popups={settings.keyPopups}
           onKey={() => {}}
           onToggleShuffle={() => {}}
           onToggleSwaps={() => {}}

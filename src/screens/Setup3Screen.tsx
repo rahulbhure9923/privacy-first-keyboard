@@ -194,7 +194,6 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
           swaps={DEMO_SWAPS}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
-          popups={settings.keyPopups}
           onKey={handleKey}
           onToggleShuffle={() => {
             setShuffleOn(prev => !prev);

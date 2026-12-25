@@ -38,7 +38,6 @@ type KeyboardPreviewProps = {
   highlightedKey?: string | null;
   theme?: KeyboardThemeName;
   keyHeight?: KeyHeight;
-  popups?: boolean;
   onKey: (tapped: string, output: string) => void;
   onToggleShuffle: () => void;
   onToggleSwaps: () => void;
@@ -72,7 +71,6 @@ export function KeyboardPreview({
   highlightedKey = null,
   theme: themeName = 'classic',
   keyHeight = 'normal',
-  popups = false,
   onKey,
   onToggleShuffle,
   onToggleSwaps,
@@ -143,10 +141,7 @@ export function KeyboardPreview({
     if (downTimer.current) {
       clearTimeout(downTimer.current);
     }
-    downTimer.current = setTimeout(
-      () => setDownKey(null),
-      popups ? 450 : 130,
-    );
+    downTimer.current = setTimeout(() => setDownKey(null), 130);
     onKey(ch, out);
   };
 
@@ -239,9 +234,6 @@ export function KeyboardPreview({
                     backgroundColor={downKey === ch ? t.specialKey : t.key}
                     textColor={t.text}
                     edgeColor={edgeColor}
-                    showPopup={popups && downKey === ch}
-                    popupBackground={t.key}
-                    popupTextColor={t.text}
                     accessibilityLabel={ch}
                     onPress={() => handlePressChar(ch)}
                   />
@@ -280,9 +272,6 @@ export function KeyboardPreview({
                     swapTargetColor={
                       isHot ? t.activeText : appTheme.colors.secondary
                     }
-                    showPopup={popups && isDown}
-                    popupBackground={t.key}
-                    popupTextColor={t.text}
                     accessibilityLabel={
                       swapTo ? `${ch}, types ${swapTo}` : ch
                     }

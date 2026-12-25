@@ -209,7 +209,6 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
           highlightedKey={lastKey}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
-          popups={settings.keyPopups}
           onKey={ch => {
             if (settings.shuffleMode === 'everyKey' && /^[a-z]$/.test(ch)) {
               moveKeys(ch);
