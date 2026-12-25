@@ -103,10 +103,18 @@ class PrivacyKeyboardService : InputMethodService() {
   }
 
   private fun loadSettings() {
-    val prefs = getSharedPreferences("privacy_keyboard_prefs", Context.MODE_PRIVATE)
-    val raw = prefs.getString("keyboard_settings_v1", null) ?: return
+    val prefs = getSharedPreferences(KeyboardSystemModule.PREFS_NAME, Context.MODE_PRIVATE)
+    val raw = prefs.getString(KeyboardSystemModule.SETTINGS_KEY, null) ?: return
     try {
-      val json = JSONObject(raw)
+      val plain = KeyboardSystemModule.decrypt(raw) ?: if (raw.trimStart().startsWith("{")) {
+        prefs.edit()
+          .putString(KeyboardSystemModule.SETTINGS_KEY, KeyboardSystemModule.encrypt(raw))
+          .apply()
+        raw
+      } else {
+        return
+      }
+      val json = JSONObject(plain)
       val swapsMap = mutableMapOf<String, String>()
       val swapsObj = json.optJSONObject("swaps")
       if (swapsObj != null) {

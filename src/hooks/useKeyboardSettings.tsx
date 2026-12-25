@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { NativeModules, Platform } from 'react-native';
-import { createMMKV } from 'react-native-mmkv';
+import { createMMKV, deleteMMKV, existsMMKV } from 'react-native-mmkv';
 import type { KeyboardThemeName } from '../theme';
 
 export type ShuffleMode = 'everyKey' | 'onOpen' | 'manual';
@@ -42,7 +42,33 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
 const STORAGE_KEY = 'keyboard_settings_v1';
 const SETUP_DONE_KEY = 'setup_completed_v1';
 
-const storage = createMMKV({ id: 'privacy-keyboard-settings' });
+const LEGACY_STORAGE_ID = 'privacy-keyboard-settings';
+const ENCRYPTED_STORAGE_ID = 'privacy-keyboard-settings-v2';
+
+function initStorage() {
+  const encryptionKey: string | undefined =
+    Platform.OS === 'android'
+      ? NativeModules.KeyboardSystem?.getMmkvKey()
+      : undefined;
+
+  const instance = encryptionKey
+    ? createMMKV({
+        id: ENCRYPTED_STORAGE_ID,
+        encryptionKey,
+        encryptionType: 'AES-256',
+      })
+    : createMMKV({ id: LEGACY_STORAGE_ID });
+
+  if (encryptionKey && existsMMKV(LEGACY_STORAGE_ID)) {
+    const legacy = createMMKV({ id: LEGACY_STORAGE_ID });
+    instance.importAllFrom(legacy);
+    deleteMMKV(LEGACY_STORAGE_ID);
+  }
+
+  return instance;
+}
+
+const storage = initStorage();
 
 function loadSettings(): KeyboardSettings {
   try {
