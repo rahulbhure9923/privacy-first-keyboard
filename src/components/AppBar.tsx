@@ -24,8 +24,8 @@ export function AppBar({ title, onBack }: AppBarProps) {
         <Icon
           name="chevronLeft"
           color={theme.colors.onBackground}
-          size={24}
-          strokeWidth={2.2}
+          size={20}
+          strokeWidth={2.4}
         />
       </Pressable>
       <Text
@@ -44,20 +44,24 @@ const makeStyles = (theme: AppTheme) =>
     container: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: 12,
       paddingTop: 12,
-      paddingRight: 20,
-      paddingLeft: 8,
+      paddingHorizontal: 20,
+      paddingBottom: 4,
     },
     backBtn: {
       width: 44,
       height: 44,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 10,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.outline,
     },
     pressed: {
-      opacity: 0.65,
+      backgroundColor: theme.colors.surfaceVariant,
+      opacity: 0.85,
     },
     title: {
       color: theme.colors.onBackground,

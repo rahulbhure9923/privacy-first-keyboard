@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppBar } from '../components/AppBar';
 import { PrimaryButton } from '../components/Buttons';
 import { StepProgress } from '../components/StepProgress';
 import type { ScreenProps } from '../navigation/types';
@@ -97,6 +98,9 @@ export function Setup1Screen({ navigation }: ScreenProps<'Setup1'>) {
 
   return (
     <View style={styles.screen}>
+      {navigation.canGoBack() ? (
+        <AppBar title="Setup guide" onBack={navigation.goBack} />
+      ) : null}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
