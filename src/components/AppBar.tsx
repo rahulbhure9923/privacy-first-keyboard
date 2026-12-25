@@ -17,6 +17,7 @@ export function AppBar({ title, onBack }: AppBarProps) {
     <View style={styles.container}>
       <Pressable
         onPress={onBack}
+        hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel="Back"
         style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
@@ -50,11 +51,11 @@ const makeStyles = (theme: AppTheme) =>
       paddingBottom: 4,
     },
     backBtn: {
-      width: 44,
-      height: 44,
+      width: 38,
+      height: 38,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 12,
+      borderRadius: 10,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
       borderColor: theme.colors.outline,
