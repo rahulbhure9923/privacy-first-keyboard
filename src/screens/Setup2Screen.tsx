@@ -1,5 +1,12 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  AppState,
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons';
@@ -21,6 +28,70 @@ export function Setup2Screen({ navigation }: ScreenProps<'Setup2'>) {
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
   );
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const checkAndAdvance = useCallback(async () => {
+    if (Platform.OS !== 'android') {
+      navigation.navigate('Setup3');
+      return true;
+    }
+    const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
+    if (status?.enabled && status?.selected) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      navigation.navigate('Setup3');
+      return true;
+    }
+    return false;
+  }, [navigation]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        checkAndAdvance();
+      }
+    });
+    return () => {
+      sub.remove();
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+      }
+    };
+  }, [checkAndAdvance]);
+
+  const handleOpenPicker = () => {
+    if (Platform.OS !== 'android') {
+      navigation.navigate('Setup3');
+      return;
+    }
+    NativeModules.KeyboardSystem?.showInputMethodPicker();
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+    }
+    let ticks = 0;
+    pollRef.current = setInterval(async () => {
+      ticks += 1;
+      const done = await checkAndAdvance();
+      if (done || ticks >= 30) {
+        if (pollRef.current) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
+      }
+    }, 500);
+  };
+
+  const handlePickedPress = async () => {
+    const done = await checkAndAdvance();
+    if (!done) {
+      handleOpenPicker();
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -155,6 +226,11 @@ export function Setup2Screen({ navigation }: ScreenProps<'Setup2'>) {
           ))}
         </View>
 
+        <PrimaryButton
+          label="Choose keyboard"
+          onPress={handleOpenPicker}
+        />
+
         <View style={styles.btnRow}>
           <SecondaryButton
             label="Back"
@@ -163,7 +239,7 @@ export function Setup2Screen({ navigation }: ScreenProps<'Setup2'>) {
           />
           <PrimaryButton
             label="I’ve picked it"
-            onPress={() => navigation.navigate('Setup3')}
+            onPress={handlePickedPress}
             style={styles.nextBtn}
           />
         </View>

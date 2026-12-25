@@ -1,5 +1,13 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AppState,
+  NativeModules,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
@@ -25,6 +33,35 @@ export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { settings, setupCompleted } = useKeyboardSettings();
+  const [systemActive, setSystemActive] = useState(false);
+
+  const refreshSystemStatus = useCallback(async () => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
+    setSystemActive(Boolean(status?.enabled && status?.selected));
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    refreshSystemStatus();
+    const unsubFocus = navigation.addListener('focus', refreshSystemStatus);
+    const subAppState = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        refreshSystemStatus();
+      }
+    });
+    return () => {
+      unsubFocus();
+      subAppState.remove();
+    };
+  }, [navigation, refreshSystemStatus]);
+
+  const isKeyboardActive =
+    Platform.OS === 'android' ? systemActive : setupCompleted;
   const styles = useMemo(
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
@@ -44,7 +81,7 @@ export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
         >
           Privacy Keyboard
         </Text>
-        {setupCompleted ? (
+        {isKeyboardActive ? (
           <View style={styles.statusRow}>
             <Icon
               name="check"

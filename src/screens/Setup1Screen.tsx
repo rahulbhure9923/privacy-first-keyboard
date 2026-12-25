@@ -1,5 +1,12 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import {
+  AppState,
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../components/Buttons';
@@ -63,6 +70,30 @@ export function Setup1Screen({ navigation }: ScreenProps<'Setup1'>) {
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
   );
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const sub = AppState.addEventListener('change', async state => {
+      if (state !== 'active') {
+        return;
+      }
+      const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
+      if (status?.enabled) {
+        navigation.navigate('Setup2');
+      }
+    });
+    return () => sub.remove();
+  }, [navigation]);
+
+  const handleOpenSettings = () => {
+    if (Platform.OS === 'android') {
+      NativeModules.KeyboardSystem?.openKeyboardSettings();
+      return;
+    }
+    navigation.navigate('Setup2');
+  };
 
   return (
     <View style={styles.screen}>
@@ -157,7 +188,7 @@ export function Setup1Screen({ navigation }: ScreenProps<'Setup1'>) {
 
         <PrimaryButton
           label="Open keyboard settings"
-          onPress={() => navigation.navigate('Setup2')}
+          onPress={handleOpenSettings}
         />
       </View>
     </View>
