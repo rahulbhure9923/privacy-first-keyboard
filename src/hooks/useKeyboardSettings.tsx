@@ -2,9 +2,11 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
+import { NativeModules, Platform } from 'react-native';
 import { createMMKV } from 'react-native-mmkv';
 import type { KeyboardThemeName } from '../theme';
 
@@ -93,6 +95,12 @@ export function KeyboardSettingsProvider({
   const [setupCompleted, setSetupCompleted] = useState<boolean>(
     () => storage.getBoolean(SETUP_DONE_KEY) ?? false,
   );
+
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      NativeModules.KeyboardSystem?.syncSettings(JSON.stringify(settings));
+    }
+  }, [settings]);
 
   const updateSettings = useCallback((patch: Partial<KeyboardSettings>) => {
     setSettings(prev => {

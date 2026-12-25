@@ -34,6 +34,15 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun syncSettings(json: String) {
+    reactApplicationContext
+      .getSharedPreferences("privacy_keyboard_prefs", Context.MODE_PRIVATE)
+      .edit()
+      .putString("keyboard_settings_v1", json)
+      .apply()
+  }
+
+  @ReactMethod
   fun getKeyboardStatus(promise: Promise) {
     try {
       val pkg = reactApplicationContext.packageName
