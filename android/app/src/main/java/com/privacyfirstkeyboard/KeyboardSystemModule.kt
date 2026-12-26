@@ -14,8 +14,10 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
+import java.io.File
 import java.security.KeyStore
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,6 +30,8 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     const val PREFS_NAME = "privacy_keyboard_prefs"
     const val SETTINGS_KEY = "keyboard_settings_v1"
     private const val MMKV_KEY_PREF = "mmkv_key_v1"
+    // Must match ENCRYPTED_STORAGE_ID in useKeyboardSettings.tsx
+    private const val MMKV_FILE = "mmkv/privacy-keyboard-settings-v2"
     private const val KEYSTORE_ALIAS = "privacy_keyboard_key"
     private const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
@@ -65,19 +69,20 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
       return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
-    internal fun decrypt(encoded: String): String? = try {
+    private fun decryptOrThrow(encoded: String): String {
       val data = Base64.decode(encoded, Base64.NO_WRAP)
-      if (data.size <= GCM_IV_SIZE) {
-        null
-      } else {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-          Cipher.DECRYPT_MODE,
-          getOrCreateKey(),
-          GCMParameterSpec(GCM_TAG_BITS, data, 0, GCM_IV_SIZE),
-        )
-        String(cipher.doFinal(data, GCM_IV_SIZE, data.size - GCM_IV_SIZE), Charsets.UTF_8)
-      }
+      require(data.size > GCM_IV_SIZE)
+      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(
+        Cipher.DECRYPT_MODE,
+        getOrCreateKey(),
+        GCMParameterSpec(GCM_TAG_BITS, data, 0, GCM_IV_SIZE),
+      )
+      return String(cipher.doFinal(data, GCM_IV_SIZE, data.size - GCM_IV_SIZE), Charsets.UTF_8)
+    }
+
+    internal fun decrypt(encoded: String): String? = try {
+      decryptOrThrow(encoded)
     } catch (_: Exception) {
       cachedKey = null
       null
@@ -112,11 +117,15 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     val prefs = reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val existing = prefs.getString(MMKV_KEY_PREF, null)
     if (existing != null) {
-      val decrypted = decrypt(existing)
-      if (decrypted != null && decrypted.length == 32) {
-        return decrypted
+      try {
+        return decrypt(existing) ?: decryptOrThrow(existing)
+      } catch (_: AEADBadTagException) {
+        // The original Keystore key is gone, so the saved settings are unreadable: start with defaults.
+        // Any other error may be temporary, so it is thrown and nothing is deleted.
+        File(reactApplicationContext.filesDir, MMKV_FILE).delete()
+        File(reactApplicationContext.filesDir, "$MMKV_FILE.crc").delete()
+        prefs.edit().remove(SETTINGS_KEY).apply()
       }
-      throw IllegalStateException("Failed to decrypt stored MMKV key")
     }
     // 24 random bytes base64-encoded = exact 32 ASCII bytes required for MMKV AES-256
     val keyBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
