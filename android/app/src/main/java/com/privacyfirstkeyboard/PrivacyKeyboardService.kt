@@ -2,9 +2,9 @@ package com.privacyfirstkeyboard
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -117,6 +117,7 @@ class PrivacyKeyboardService : InputMethodService() {
   )
 
   private var settings = Settings()
+  private var lastRaw: String? = null
   private var order = defaultOrder
   private var shuffleOn = true
   private var swapsOn = false
@@ -131,6 +132,7 @@ class PrivacyKeyboardService : InputMethodService() {
   private var swapsToggleViews: ToggleViews? = null
   private var shiftKeyView: FrameLayout? = null
   private var shiftIconView: ImageView? = null
+  private var symLabelView: TextView? = null
   private var navBottomInset: Int = 0
   private val deleteHandler = Handler(Looper.getMainLooper())
   private val deleteRepeatRunnable = object : Runnable {
@@ -169,7 +171,7 @@ class PrivacyKeyboardService : InputMethodService() {
         }
         if (bottom != navBottomInset) {
           navBottomInset = bottom
-          v.setPadding(dp(5f), dp(5f), dp(5f), dp(12f) + navBottomInset)
+          v.setPadding(0, dp(5f), 0, bottomPad())
         }
         insets
       }
@@ -181,6 +183,7 @@ class PrivacyKeyboardService : InputMethodService() {
 
   override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
     super.onStartInputView(info, restarting)
+    val old = settings
     loadSettings()
     shuffleOn = settings.shuffleEnabled
     swapsOn = settings.swapsEnabled
@@ -190,17 +193,17 @@ class PrivacyKeyboardService : InputMethodService() {
     } else if (!shuffleOn) {
       order = defaultOrder
     }
-    renderKeyboard()
-  }
-
-  override fun onConfigurationChanged(newConfig: Configuration) {
-    super.onConfigurationChanged(newConfig)
-    renderKeyboard()
+    if (settings.theme != old.theme || settings.keyHeight != old.keyHeight) {
+      renderKeyboard()
+    } else {
+      updateCharKeys()
+    }
   }
 
   private fun loadSettings() {
     val prefs = getSharedPreferences(KeyboardSystemModule.PREFS_NAME, Context.MODE_PRIVATE)
     val raw = prefs.getString(KeyboardSystemModule.SETTINGS_KEY, null) ?: return
+    if (raw == lastRaw) return
     try {
       val plain = KeyboardSystemModule.decrypt(raw) ?: if (raw.trimStart().startsWith("{")) {
         prefs.edit()
@@ -229,6 +232,7 @@ class PrivacyKeyboardService : InputMethodService() {
         swapsEnabled = json.optBoolean("swapsEnabled", false),
         swaps = swapsMap,
       )
+      lastRaw = raw
     } catch (_: Exception) {
       // Keep current settings if JSON is malformed
     }
@@ -238,6 +242,11 @@ class PrivacyKeyboardService : InputMethodService() {
 
   private fun dp(value: Float): Int =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics).toInt()
+
+  // Half of the 9dp row gap belongs to the keys above it, half to the keys below.
+  private fun gapAbove(): Int = dp(9f) / 2
+  private fun gapBelow(): Int = dp(9f) - gapAbove()
+  private fun bottomPad(): Int = dp(12f) - gapBelow() + navBottomInset
 
   private fun keyHeightPx(): Int = when (settings.keyHeight) {
     "compact" -> dp(40f)
@@ -276,7 +285,6 @@ class PrivacyKeyboardService : InputMethodService() {
     val t = themeFor(settings.theme)
     val h = keyHeightPx()
     val sidePad = dp(5f)
-    val rowGap = dp(9f)
     val keyGap = dp(5.5f)
     val screenW = resources.displayMetrics.widthPixels
     val keyW = ((screenW - 2 * sidePad - 9 * keyGap) / 10).coerceAtLeast(dp(26f))
@@ -284,7 +292,7 @@ class PrivacyKeyboardService : InputMethodService() {
     val row3KeyW = ((screenW - 2 * sidePad - 2 * specialW - 6 * keyGap) / 7).coerceIn(dp(24f), keyW)
 
     root.setBackgroundColor(t.tray)
-    root.setPadding(sidePad, dp(5f), sidePad, dp(12f) + navBottomInset)
+    root.setPadding(0, dp(5f), 0, bottomPad())
 
     // Top bar: Shuffle & Swaps toggles
     val topBar = LinearLayout(this).apply {
@@ -292,7 +300,8 @@ class PrivacyKeyboardService : InputMethodService() {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
-      ).apply { bottomMargin = dp(7f) }
+      ).apply { bottomMargin = dp(7f) - gapAbove() }
+      setPadding(sidePad, 0, sidePad, 0)
     }
     topBar.addView(
       buildTopToggle(R.drawable.ic_key_shuffle, "Toggle shuffle", shuffleOn, t, { shuffleToggleViews = it }) {
@@ -320,7 +329,8 @@ class PrivacyKeyboardService : InputMethodService() {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
-      ).apply { bottomMargin = rowGap }
+      )
+      setPadding(sidePad, 0, sidePad, 0)
     }
     for (i in 0 until 10) {
       row1.addView(
@@ -336,7 +346,8 @@ class PrivacyKeyboardService : InputMethodService() {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
-      ).apply { bottomMargin = rowGap }
+      )
+      setPadding(sidePad, 0, sidePad, 0)
     }
     for (i in 10 until 19) {
       row2.addView(
@@ -352,7 +363,8 @@ class PrivacyKeyboardService : InputMethodService() {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
-      ).apply { bottomMargin = rowGap }
+      )
+      setPadding(sidePad, 0, sidePad, 0)
     }
     
     row3.addView(
@@ -418,6 +430,7 @@ class PrivacyKeyboardService : InputMethodService() {
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
       )
+      setPadding(sidePad, 0, sidePad, 0)
     }
     row4.addView(
       buildKeyCap(
@@ -429,10 +442,11 @@ class PrivacyKeyboardService : InputMethodService() {
         edgeColor = t.edge,
         fontSizeSp = 15f,
         rightMargin = keyGap,
+        onCreated = { _, tv, _ -> symLabelView = tv },
       ) {
         sym = !sym
         shift = false
-        renderKeyboard()
+        updateCharKeys()
       },
     )
     row4.addView(
@@ -445,6 +459,7 @@ class PrivacyKeyboardService : InputMethodService() {
         edgeColor = t.edge,
         fontSizeSp = 20f,
         rightMargin = keyGap,
+        pressOnDown = true,
       ) {
         currentInputConnection?.commitText(",", 1)
       },
@@ -479,6 +494,7 @@ class PrivacyKeyboardService : InputMethodService() {
         rightMargin = keyGap,
         weight = 1f,
         contentDesc = "Space",
+        pressOnDown = true,
       ) {
         currentInputConnection?.commitText(" ", 1)
       },
@@ -493,6 +509,7 @@ class PrivacyKeyboardService : InputMethodService() {
         edgeColor = t.edge,
         fontSizeSp = 20f,
         rightMargin = keyGap,
+        pressOnDown = true,
       ) {
         currentInputConnection?.commitText(".", 1)
       },
@@ -589,9 +606,15 @@ class PrivacyKeyboardService : InputMethodService() {
     for (i in 0 until count) {
       val ch = chars[i].toString()
       val views = charKeyViews[i]
-      views.label.text = if (!sym && shift) ch.uppercase(Locale.ROOT) else ch
+      val label = if (!sym && shift) ch.uppercase(Locale.ROOT) else ch
+      views.label.text = label
+      (views.label.parent as View).contentDescription = label
       views.dot?.visibility =
-        if (!sym && swapsOn && settings.swaps.containsKey(ch)) View.VISIBLE else View.GONE
+        if (!sym && swapsOn && settings.swaps.containsKey(ch)) View.VISIBLE else View.INVISIBLE
+    }
+    symLabelView?.let {
+      it.text = if (sym) "abc" else "123"
+      (it.parent as View).contentDescription = it.text
     }
     val t = themeFor(settings.theme)
     updateToggle(shuffleToggleViews, shuffleOn, t)
@@ -624,6 +647,9 @@ class PrivacyKeyboardService : InputMethodService() {
       rightMargin = rightMargin,
       dotColor = t.dot,
       dotVisible = hasSwap,
+      pressOnDown = true,
+      extraLeft = if (index == 0 || index == 10) dp(24f) else if (index == 19) dp(5f) else 0,
+      extraRight = if (index == 9 || index == 18) dp(24f) else if (index == 25) dp(5f) else 0,
       onCreated = { _, tv, dot ->
         if (tv != null) charKeyViews.add(CharKeyViews(tv, dot))
       },
@@ -635,12 +661,12 @@ class PrivacyKeyboardService : InputMethodService() {
         if (shift && !sym) {
           out = out.uppercase(Locale.ROOT)
         }
+        val reshuffle = shuffleOn && settings.shuffleMode == "everyKey" && !sym
+        val hadShift = shift
         shift = false
         currentInputConnection?.commitText(out, 1)
-        if (shuffleOn && settings.shuffleMode == "everyKey" && !sym) {
-          order = shuffleLetters(order, currentCh[0])
-        }
-        updateCharKeys()
+        if (reshuffle) order = shuffleLetters(order, currentCh[0])
+        if (reshuffle || hadShift) updateCharKeys()
       }
     }
   }
@@ -661,22 +687,30 @@ class PrivacyKeyboardService : InputMethodService() {
     iconSizeDp: Float = 22f,
     contentDesc: String? = null,
     repeatOnHold: Boolean = false,
+    pressOnDown: Boolean = false,
+    extraLeft: Int = 0,
+    extraRight: Int = 0,
     onCreated: ((FrameLayout, TextView?, View?) -> Unit)? = null,
     onPress: () -> Unit,
   ): View {
     val radius = dp(7f).toFloat()
+    // The touch area covers the gap around the key; negative margins keep the key where it was.
+    val left = dp(5.5f) / 2 + extraLeft
+    val right = dp(5.5f) / 2 + extraRight
     val edge = FrameLayout(this).apply {
-      background = GradientDrawable().apply {
+      val edgeBg = GradientDrawable().apply {
         setColor(edgeColor)
         cornerRadius = radius
       }
-      setPadding(0, 0, 0, dp(2f))
+      background = InsetDrawable(edgeBg, left, gapAbove(), right, gapBelow())
+      setPadding(left, gapAbove(), right, gapBelow() + dp(2f))
       layoutParams = LinearLayout.LayoutParams(
-        if (weight > 0f) 0 else width,
+        if (weight > 0f) 0 else width + left + right,
         LinearLayout.LayoutParams.WRAP_CONTENT,
         weight,
       ).apply {
-        this.rightMargin = rightMargin
+        leftMargin = -left
+        this.rightMargin = rightMargin - right
       }
     }
 
@@ -726,7 +760,7 @@ class PrivacyKeyboardService : InputMethodService() {
           shape = GradientDrawable.OVAL
           setColor(dotColor)
         }
-        visibility = if (dotVisible) View.VISIBLE else View.GONE
+        visibility = if (dotVisible) View.VISIBLE else View.INVISIBLE
         layoutParams = FrameLayout.LayoutParams(dp(6f), dp(6f)).apply {
           gravity = Gravity.TOP or Gravity.END
           topMargin = dp(4f)
@@ -739,12 +773,13 @@ class PrivacyKeyboardService : InputMethodService() {
 
     onCreated?.invoke(key, labelView, dotView)
 
-    key.setOnTouchListener { v, event ->
+    edge.setOnTouchListener { v, event ->
       val inside = event.x in 0f..v.width.toFloat() && event.y in 0f..v.height.toFloat()
       when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
+          key.alpha = 0.6f
+          if (repeatOnHold || pressOnDown) onPress()
           if (repeatOnHold) {
-            onPress()
             deleteHandler.removeCallbacks(deleteRepeatRunnable)
             deleteHandler.postDelayed(deleteRepeatRunnable, 400L)
           }
@@ -757,16 +792,16 @@ class PrivacyKeyboardService : InputMethodService() {
           true
         }
         MotionEvent.ACTION_UP -> {
-          if (repeatOnHold) {
-            deleteHandler.removeCallbacks(deleteRepeatRunnable)
-            if (inside) v.performClick()
-          } else if (inside) {
-            v.performClick()
-            onPress()
+          key.alpha = 1f
+          if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
+          if (inside) {
+            key.performClick()
+            if (!repeatOnHold && !pressOnDown) onPress()
           }
           true
         }
         MotionEvent.ACTION_CANCEL -> {
+          key.alpha = 1f
           if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
           true
         }

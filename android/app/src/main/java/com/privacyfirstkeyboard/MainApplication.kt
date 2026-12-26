@@ -9,7 +9,9 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 
 class MainApplication : Application(), ReactApplication {
 
+  // Loaded on first use by MainActivity, so opening only the keyboard skips React Native.
   override val reactHost: ReactHost by lazy {
+    loadReactNative(this)
     getDefaultReactHost(
       context = applicationContext,
       packageList =
@@ -19,10 +21,5 @@ class MainApplication : Application(), ReactApplication {
           add(KeyboardSystemPackage())
         },
     )
-  }
-
-  override fun onCreate() {
-    super.onCreate()
-    loadReactNative(this)
   }
 }

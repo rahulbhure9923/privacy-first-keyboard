@@ -1,5 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AppState,
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
@@ -38,6 +46,21 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
   const [remapsOn, setRemapsOn] = useState(true);
   const [order, setOrder] = useState('podwlcqkmsxvrngfazhutjyeib');
   const [log, setLog] = useState<KeyLogEntry[]>([]);
+  const [realKeyboard, setRealKeyboard] = useState(false);
+  const [typed, setTyped] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const refresh = async () => {
+      const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
+      setRealKeyboard(Boolean(status?.enabled && status?.selected));
+    };
+    refresh();
+    const sub = AppState.addEventListener('focus', refresh);
+    return () => sub.remove();
+  }, []);
 
   const activeSwaps =
     Object.keys(settings.swaps).length > 0 ? settings.swaps : DEMO_SWAPS;
@@ -60,7 +83,12 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
     }
   };
 
-  const recent = log.slice(-8);
+  const recent = realKeyboard
+    ? typed
+        .slice(-8)
+        .split('')
+        .map(ch => ({ ch, out: ch === ' ' ? '␣' : ch }))
+    : log.slice(-8);
   const dots = '•'.repeat(Math.min(log.length, 20));
   const kbTray = keyboardThemes[settings.theme].tray;
 
@@ -99,16 +127,31 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
           >
             Password
           </Text>
-          <View
-            accessibilityRole="text"
-            accessibilityLabel="Password"
-            style={styles.passwordBox}
-          >
-            <Text maxFontSizeMultiplier={1.2} style={styles.dotsText}>
-              {dots}
-            </Text>
-            <View style={styles.cursor} />
-          </View>
+          {realKeyboard ? (
+            <TextInput
+              autoFocus
+              secureTextEntry
+              autoCorrect={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              importantForAutofill="no"
+              accessibilityLabel="Password"
+              value={typed}
+              onChangeText={setTyped}
+              style={[styles.passwordBox, styles.dotsText]}
+            />
+          ) : (
+            <View
+              accessibilityRole="text"
+              accessibilityLabel="Password"
+              style={styles.passwordBox}
+            >
+              <Text maxFontSizeMultiplier={1.2} style={styles.dotsText}>
+                {dots}
+              </Text>
+              <View style={styles.cursor} />
+            </View>
+          )}
         </View>
 
         <View style={styles.demoSection}>
@@ -126,32 +169,35 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
               maxFontSizeMultiplier={1.3}
               style={styles.demoEmpty}
             >
-              Tap some keys below. Try r, t or e to see a swap: r types a, t
-              types m, e types k.
+              {realKeyboard
+                ? 'Type in the password box. Apps only get the final letter, never the key you tapped.'
+                : 'Tap some keys below. Try r, t or e to see a swap: r types a, t types m, e types k.'}
             </Text>
           ) : (
             <View style={styles.logRows}>
-              <View style={styles.logRow}>
-                <Text
-                  variant="labelSmall"
-                  maxFontSizeMultiplier={1.2}
-                  style={styles.logLabel}
-                >
-                  You tapped
-                </Text>
-                <View style={styles.chipsRow}>
-                  {recent.map((item, idx) => (
-                    <View key={`in-${idx}`} style={styles.tappedChip}>
-                      <Text
-                        maxFontSizeMultiplier={1.1}
-                        style={styles.tappedChipText}
-                      >
-                        {item.ch}
-                      </Text>
-                    </View>
-                  ))}
+              {realKeyboard ? null : (
+                <View style={styles.logRow}>
+                  <Text
+                    variant="labelSmall"
+                    maxFontSizeMultiplier={1.2}
+                    style={styles.logLabel}
+                  >
+                    You tapped
+                  </Text>
+                  <View style={styles.chipsRow}>
+                    {recent.map((item, idx) => (
+                      <View key={`in-${idx}`} style={styles.tappedChip}>
+                        <Text
+                          maxFontSizeMultiplier={1.1}
+                          style={styles.tappedChipText}
+                        >
+                          {item.ch}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              </View>
+              )}
               <View style={styles.logRow}>
                 <Text
                   variant="labelSmall"
@@ -177,48 +223,50 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
           )}
         </View>
 
-        <View style={styles.statusList}>
-          <View style={styles.statusItem}>
-            <Icon
-              name="shuffle"
-              color={theme.colors.secondary}
-              size={22}
-              strokeWidth={2.1}
-            />
-            <Text
-              variant="bodyMedium"
-              maxFontSizeMultiplier={1.3}
-              style={styles.statusText}
-            >
-              <Text style={styles.statusBold}>
-                Shuffle is {shuffleOn ? 'on' : 'off'}.
-              </Text>{' '}
-              {shuffleOn
-                ? 'Letters move after every key.'
-                : 'Letters stay in place.'}
-            </Text>
+        {realKeyboard ? null : (
+          <View style={styles.statusList}>
+            <View style={styles.statusItem}>
+              <Icon
+                name="shuffle"
+                color={theme.colors.secondary}
+                size={22}
+                strokeWidth={2.1}
+              />
+              <Text
+                variant="bodyMedium"
+                maxFontSizeMultiplier={1.3}
+                style={styles.statusText}
+              >
+                <Text style={styles.statusBold}>
+                  Shuffle is {shuffleOn ? 'on' : 'off'}.
+                </Text>{' '}
+                {shuffleOn
+                  ? 'Letters move after every key.'
+                  : 'Letters stay in place.'}
+              </Text>
+            </View>
+            <View style={styles.statusItem}>
+              <Icon
+                name="swap"
+                color={theme.colors.secondary}
+                size={22}
+                strokeWidth={2.1}
+              />
+              <Text
+                variant="bodyMedium"
+                maxFontSizeMultiplier={1.3}
+                style={styles.statusText}
+              >
+                <Text style={styles.statusBold}>
+                  Remap is {remapsOn ? 'on' : 'off'}.
+                </Text>{' '}
+                {remapsOn
+                  ? 'A dot marks swapped keys.'
+                  : 'Keys type what they show.'}
+              </Text>
+            </View>
           </View>
-          <View style={styles.statusItem}>
-            <Icon
-              name="swap"
-              color={theme.colors.secondary}
-              size={22}
-              strokeWidth={2.1}
-            />
-            <Text
-              variant="bodyMedium"
-              maxFontSizeMultiplier={1.3}
-              style={styles.statusText}
-            >
-              <Text style={styles.statusBold}>
-                Remap is {remapsOn ? 'on' : 'off'}.
-              </Text>{' '}
-              {remapsOn
-                ? 'A dot marks swapped keys.'
-                : 'Keys type what they show.'}
-            </Text>
-          </View>
-        </View>
+        )}
 
         <Text
           variant="bodySmall"
@@ -230,22 +278,24 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
         </Text>
       </ScrollView>
 
-      <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
-        <KeyboardPreview
-          order={shuffleOn ? order : DEFAULT_KEY_ORDER}
-          shuffleOn={shuffleOn}
-          swapsOn={remapsOn}
-          swaps={activeSwaps}
-          theme={settings.theme}
-          keyHeight={settings.keyHeight}
-          onKey={handleKey}
-          onToggleShuffle={() => {
-            setShuffleOn(prev => !prev);
-            setOrder(prev => shuffleLetters(prev));
-          }}
-          onToggleSwaps={() => setRemapsOn(prev => !prev)}
-        />
-      </View>
+      {realKeyboard ? null : (
+        <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
+          <KeyboardPreview
+            order={shuffleOn ? order : DEFAULT_KEY_ORDER}
+            shuffleOn={shuffleOn}
+            swapsOn={remapsOn}
+            swaps={activeSwaps}
+            theme={settings.theme}
+            keyHeight={settings.keyHeight}
+            onKey={handleKey}
+            onToggleShuffle={() => {
+              setShuffleOn(prev => !prev);
+              setOrder(prev => shuffleLetters(prev));
+            }}
+            onToggleSwaps={() => setRemapsOn(prev => !prev)}
+          />
+        </View>
+      )}
     </View>
   );
 }

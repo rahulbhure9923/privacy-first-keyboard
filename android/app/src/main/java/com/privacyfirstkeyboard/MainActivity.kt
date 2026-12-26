@@ -10,6 +10,8 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     installSplashScreen()
+    // Must load before super.onCreate, which reads React Native's feature flags.
+    (application as MainApplication).reactHost
     super.onCreate(null)
   }
 
