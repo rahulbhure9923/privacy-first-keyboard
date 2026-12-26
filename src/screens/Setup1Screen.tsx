@@ -81,7 +81,7 @@ export function Setup1Screen({ navigation }: ScreenProps<'Setup1'>) {
         return;
       }
       const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
-      if (status?.enabled) {
+      if (status?.enabled && navigation.isFocused()) {
         navigation.navigate('Setup2');
       }
     });

@@ -36,7 +36,7 @@ export function Setup2Screen({ navigation }: ScreenProps<'Setup2'>) {
       return true;
     }
     const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
-    if (status?.enabled && status?.selected) {
+    if (status?.enabled && status?.selected && navigation.isFocused()) {
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;
