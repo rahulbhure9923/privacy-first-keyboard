@@ -135,9 +135,12 @@ class PrivacyKeyboardService : InputMethodService() {
   private var symPage2 = false
   // Set for number boxes, which get a number pad: the three extra keys it shows.
   private var padKeys: String? = null
+  // The number pad the user opens from the 123 page.
+  private var userPad = false
   // Null until the first text box opens.
   private var secretBox: Boolean? = null
   private var renderedLayout: Any? = null
+  private var renderedWidth = 0
   private data class CharKeyViews(val label: TextView, val dot: View?)
   private data class ToggleViews(val btn: FrameLayout, val icon: ImageView, val bar: View)
 
@@ -150,6 +153,8 @@ class PrivacyKeyboardService : InputMethodService() {
   private var shiftLabelView: TextView? = null
   private var capsBarView: View? = null
   private var symLabelView: TextView? = null
+  private var globeKeyView: FrameLayout? = null
+  private var globeLabelView: TextView? = null
   private var navBottomInset: Int = 0
   private val deleteHandler = Handler(Looper.getMainLooper())
   private val deleteRepeatRunnable = object : Runnable {
@@ -195,6 +200,15 @@ class PrivacyKeyboardService : InputMethodService() {
         insets
       }
     }
+    // In landscape the camera cutout can make the keyboard narrower than the screen.
+    root.addOnLayoutChangeListener { v, left, _, right, _, _, _, _, _ ->
+      if (right - left != renderedWidth) {
+        v.post {
+          renderKeyboard()
+          updateCharKeys()
+        }
+      }
+    }
     rootContainer = root
     renderKeyboard()
     return root
@@ -218,6 +232,7 @@ class PrivacyKeyboardService : InputMethodService() {
       shuffleOn = secret || settings.shuffleEnabled
       swapsOn = settings.swapsEnabled
       capsLock = false
+      userPad = false
     }
     secretBox = secret
     shift = capsLock
@@ -228,10 +243,12 @@ class PrivacyKeyboardService : InputMethodService() {
     updateCharKeys()
   }
 
-  private fun currentLayout(): Any = Triple(settings.theme, settings.keyHeight, padKeys)
+  private fun currentLayout(): Any = listOf(settings.theme, settings.keyHeight, padKeys, userPad)
+
+  private fun isPad(): Boolean = padKeys != null || userPad
 
   private fun currentChars(): String = when {
-    padKeys != null -> if (shuffleOn) digits else defaultDigits
+    isPad() -> if (shuffleOn) digits else defaultDigits
     sym -> if (symPage2) moreSymbols else symbols
     else -> if (shuffleOn) order else defaultOrder
   }
@@ -367,13 +384,16 @@ class PrivacyKeyboardService : InputMethodService() {
     shiftLabelView = null
     capsBarView = null
     symLabelView = null
+    globeKeyView = null
+    globeLabelView = null
     renderedLayout = currentLayout()
 
     val t = themeFor(settings.theme)
     val h = keyHeightPx()
     val sidePad = dp(5f)
     val keyGap = dp(5.5f)
-    val screenW = resources.displayMetrics.widthPixels
+    renderedWidth = if (root.width > 0) root.width else resources.displayMetrics.widthPixels
+    val screenW = renderedWidth
     val keyW = ((screenW - 2 * sidePad - 9 * keyGap) / 10).coerceAtLeast(dp(26f))
     val specialW = dp(52f)
     val row3KeyW = ((screenW - 2 * sidePad - 2 * specialW - 6 * keyGap) / 7).coerceIn(dp(24f), keyW)
@@ -399,7 +419,7 @@ class PrivacyKeyboardService : InputMethodService() {
         if (secretBox != true) saveSettings { copy(shuffleEnabled = shuffleOn) }
       },
     )
-    if (padKeys == null) {
+    if (!isPad()) {
       topBar.addView(
         buildTopToggle(R.drawable.ic_key_swap, "Toggle swaps", swapsOn, t, { swapsToggleViews = it }) {
           swapsOn = !swapsOn
@@ -414,6 +434,10 @@ class PrivacyKeyboardService : InputMethodService() {
 
     padKeys?.let {
       renderNumberPad(root, it, h, t)
+      return
+    }
+    if (userPad) {
+      renderUserPad(root, h, t)
       return
     }
 
@@ -611,7 +635,7 @@ class PrivacyKeyboardService : InputMethodService() {
   private fun renderNumberPad(root: LinearLayout, extraKeys: String, h: Int, t: ThemeColors) {
     val sidePad = dp(5f)
     val keyGap = dp(5.5f)
-    val keyW = (resources.displayMetrics.widthPixels - 2 * sidePad - 3 * keyGap) / 4
+    val keyW = (renderedWidth - 2 * sidePad - 3 * keyGap) / 4
     for (row in 0 until 4) {
       val rowView = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -630,28 +654,106 @@ class PrivacyKeyboardService : InputMethodService() {
             row == 3 && col == 1 -> buildCharKey(9, keyW, h, t, margin)
             row == 0 -> buildBackspaceKey(keyW, h, t)
             row == 3 && col == 3 -> buildEnterKey(keyW, h, t)
-            else -> {
-              val extra = extraKeys[if (col == 2) 2 else row - 1].toString()
-              buildKeyCap(
-                label = extra,
-                width = keyW,
-                height = h,
-                bgColor = t.specialKey,
-                textColor = t.text,
-                edgeColor = t.edge,
-                fontSizeSp = 20f,
-                rightMargin = margin,
-                pressOnDown = true,
-              ) {
-                currentInputConnection?.commitText(extra, 1)
-              }
-            }
+            else -> buildTextKey(extraKeys[if (col == 2) 2 else row - 1].toString(), keyW, h, t, margin)
           },
         )
       }
       root.addView(rowView)
     }
   }
+
+  private fun renderUserPad(root: LinearLayout, h: Int, t: ThemeColors) {
+    val sidePad = dp(5f)
+    val gap = dp(5.5f)
+    val sideW = dp(52f)
+    val digitW = (renderedWidth - 2 * sidePad - 2 * sideW - 4 * gap) / 3
+    // Four symbols share the height of the three digit rows; each key adds its row gap and 2dp edge.
+    val keyExtra = dp(9f) + dp(2f)
+    val mathH = 3 * (h + keyExtra) / 4 - keyExtra
+
+    val top = LinearLayout(this).apply { setPadding(sidePad, 0, sidePad, 0) }
+    val mathColumn = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      clipChildren = false
+    }
+    for (ch in "+-*/") mathColumn.addView(buildTextKey(ch.toString(), sideW, mathH, t, gap))
+    top.addView(mathColumn)
+    val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    for (row in 0 until 3) {
+      val rowView = LinearLayout(this)
+      for (col in 0 until 3) rowView.addView(buildCharKey(row * 3 + col, digitW, h, t, gap))
+      rowView.addView(
+        when (row) {
+          0 -> buildTextKey("%", sideW, h, t, 0)
+          1 -> buildTextKey(" ", sideW, h, t, 0, label = "␣", contentDesc = "Space")
+          else -> buildBackspaceKey(sideW, h, t)
+        },
+      )
+      rows.addView(rowView)
+    }
+    top.addView(rows)
+    root.addView(top)
+
+    val smallW = (digitW - gap) * 2 / 5
+    val wideW = digitW - gap - smallW
+    val bottom = LinearLayout(this).apply { setPadding(sidePad, 0, sidePad, 0) }
+    bottom.addView(buildLeavePadKey("abc", sideW, h, t, gap, openSymbols = false))
+    bottom.addView(buildTextKey(",", smallW, h, t, gap))
+    bottom.addView(buildLeavePadKey("!?#", wideW, h, t, gap, openSymbols = true))
+    bottom.addView(buildCharKey(9, digitW, h, t, gap))
+    bottom.addView(buildTextKey("=", wideW, h, t, gap))
+    bottom.addView(buildTextKey(".", smallW, h, t, gap))
+    bottom.addView(buildEnterKey(sideW, h, t))
+    root.addView(bottom)
+  }
+
+  private fun buildLeavePadKey(
+    label: String,
+    width: Int,
+    height: Int,
+    t: ThemeColors,
+    rightMargin: Int,
+    openSymbols: Boolean,
+  ): View =
+    buildKeyCap(
+      label = label,
+      width = width,
+      height = height,
+      bgColor = t.specialKey,
+      textColor = t.text,
+      edgeColor = t.edge,
+      fontSizeSp = 15f,
+      rightMargin = rightMargin,
+    ) {
+      userPad = false
+      sym = openSymbols
+      renderKeyboard()
+      updateCharKeys()
+    }
+
+  private fun buildTextKey(
+    text: String,
+    width: Int,
+    height: Int,
+    t: ThemeColors,
+    rightMargin: Int,
+    label: String = text,
+    contentDesc: String = text,
+  ): View =
+    buildKeyCap(
+      label = label,
+      width = width,
+      height = height,
+      bgColor = t.specialKey,
+      textColor = t.text,
+      edgeColor = t.edge,
+      fontSizeSp = 20f,
+      rightMargin = rightMargin,
+      contentDesc = contentDesc,
+      pressOnDown = true,
+    ) {
+      currentInputConnection?.commitText(text, 1)
+    }
 
   private fun buildBackspaceKey(width: Int, height: Int, t: ThemeColors): View =
     buildKeyCap(
@@ -684,9 +786,25 @@ class PrivacyKeyboardService : InputMethodService() {
       iconRes = R.drawable.ic_key_globe,
       iconSizeDp = 20f,
       contentDesc = "Switch keyboard",
+      onCreated = { key, _, _ ->
+        globeKeyView = key
+        globeLabelView = TextView(this).apply {
+          setTextColor(t.text)
+          setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+          gravity = Gravity.CENTER
+        }
+        key.addView(globeLabelView)
+      },
     ) {
-      val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-      imm?.showInputMethodPicker()
+      if (sym) {
+        sym = false
+        userPad = true
+        renderKeyboard()
+        updateCharKeys()
+      } else {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showInputMethodPicker()
+      }
     }
 
   private fun buildEnterKey(width: Int, height: Int, t: ThemeColors): View =
@@ -797,6 +915,9 @@ class PrivacyKeyboardService : InputMethodService() {
     shiftIconView?.imageTintList = ColorStateList.valueOf(if (shift) t.activeText else t.text)
     shiftIconView?.visibility = if (sym) View.INVISIBLE else View.VISIBLE
     shiftLabelView?.text = if (!sym) "" else if (symPage2) "123" else "=\\<"
+    globeKeyView?.getChildAt(0)?.visibility = if (sym) View.INVISIBLE else View.VISIBLE
+    globeLabelView?.text = if (sym) "12\n34" else ""
+    globeKeyView?.contentDescription = if (sym) "Number pad" else "Switch keyboard"
     capsBarView?.visibility = if (capsLock && !sym) View.VISIBLE else View.INVISIBLE
     shiftKeyView?.contentDescription = when {
       sym -> if (symPage2) "Numbers" else "More symbols"
@@ -823,19 +944,20 @@ class PrivacyKeyboardService : InputMethodService() {
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
-      fontSizeSp = if (padKeys != null) 24f else 21f,
+      fontSizeSp = if (isPad()) 24f else 21f,
       rightMargin = rightMargin,
       dotColor = t.dot,
       dotVisible = hasSwap,
       pressOnDown = true,
       extraLeft = when {
+        userPad -> 0
         padKeys != null -> if (index < 9 && index % 3 == 0) dp(5f) else 0
         index == 0 || index == 10 -> dp(24f)
         index == 19 -> dp(5f)
         else -> 0
       },
       extraRight = when {
-        padKeys != null -> 0
+        isPad() -> 0
         index == 9 || index == 18 -> dp(24f)
         index == 25 -> dp(5f)
         else -> 0
@@ -855,7 +977,7 @@ class PrivacyKeyboardService : InputMethodService() {
         val hadShift = shift
         shift = capsLock
         currentInputConnection?.commitText(out, 1)
-        if (reshuffle && padKeys != null) {
+        if (reshuffle && isPad()) {
           digits = shuffleLetters(digits, currentCh[0])
         } else if (reshuffle) {
           order = shuffleLetters(order, currentCh[0])
