@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -130,6 +132,23 @@ class PrivacyKeyboardService : InputMethodService() {
   private var shiftKeyView: FrameLayout? = null
   private var shiftIconView: ImageView? = null
   private var navBottomInset: Int = 0
+  private val deleteHandler = Handler(Looper.getMainLooper())
+  private val deleteRepeatRunnable = object : Runnable {
+    override fun run() {
+      sendBackspace()
+      deleteHandler.postDelayed(this, 60L)
+    }
+  }
+
+  private fun sendBackspace() {
+    currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+    currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+  }
+
+  override fun onFinishInputView(finishingInput: Boolean) {
+    deleteHandler.removeCallbacks(deleteRepeatRunnable)
+    super.onFinishInputView(finishingInput)
+  }
 
   override fun onCreateInputView(): View {
     loadSettings()
@@ -384,13 +403,9 @@ class PrivacyKeyboardService : InputMethodService() {
         iconRes = R.drawable.ic_key_backspace,
         iconSizeDp = 23f,
         contentDesc = "Backspace",
+        repeatOnHold = true,
       ) {
-        currentInputConnection?.sendKeyEvent(
-          KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL),
-        )
-        currentInputConnection?.sendKeyEvent(
-          KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL),
-        )
+        sendBackspace()
       },
     )
     root.addView(row3)
@@ -645,6 +660,7 @@ class PrivacyKeyboardService : InputMethodService() {
     iconRes: Int? = null,
     iconSizeDp: Float = 22f,
     contentDesc: String? = null,
+    repeatOnHold: Boolean = false,
     onCreated: ((FrameLayout, TextView?, View?) -> Unit)? = null,
     onPress: () -> Unit,
   ): View {
@@ -724,17 +740,36 @@ class PrivacyKeyboardService : InputMethodService() {
     onCreated?.invoke(key, labelView, dotView)
 
     key.setOnTouchListener { v, event ->
+      val inside = event.x in 0f..v.width.toFloat() && event.y in 0f..v.height.toFloat()
       when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN -> true
+        MotionEvent.ACTION_DOWN -> {
+          if (repeatOnHold) {
+            onPress()
+            deleteHandler.removeCallbacks(deleteRepeatRunnable)
+            deleteHandler.postDelayed(deleteRepeatRunnable, 400L)
+          }
+          true
+        }
+        MotionEvent.ACTION_MOVE -> {
+          if (repeatOnHold && !inside) {
+            deleteHandler.removeCallbacks(deleteRepeatRunnable)
+          }
+          true
+        }
         MotionEvent.ACTION_UP -> {
-          val inside = event.x in 0f..v.width.toFloat() && event.y in 0f..v.height.toFloat()
-          if (inside) {
+          if (repeatOnHold) {
+            deleteHandler.removeCallbacks(deleteRepeatRunnable)
+            if (inside) v.performClick()
+          } else if (inside) {
             v.performClick()
             onPress()
           }
           true
         }
-        MotionEvent.ACTION_CANCEL -> true
+        MotionEvent.ACTION_CANCEL -> {
+          if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
+          true
+        }
         else -> false
       }
     }
