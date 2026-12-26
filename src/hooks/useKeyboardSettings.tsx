@@ -2,8 +2,8 @@ import React, {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { NativeModules, Platform } from 'react-native';
@@ -60,9 +60,13 @@ function initStorage() {
     : createMMKV({ id: LEGACY_STORAGE_ID });
 
   if (encryptionKey && existsMMKV(LEGACY_STORAGE_ID)) {
-    const legacy = createMMKV({ id: LEGACY_STORAGE_ID });
-    instance.importAllFrom(legacy);
-    deleteMMKV(LEGACY_STORAGE_ID);
+    try {
+      const legacy = createMMKV({ id: LEGACY_STORAGE_ID });
+      instance.importAllFrom(legacy);
+      deleteMMKV(LEGACY_STORAGE_ID);
+    } catch {
+      // Leave legacy storage intact if migration fails
+    }
   }
 
   return instance;
@@ -76,26 +80,64 @@ function loadSettings(): KeyboardSettings {
     if (!raw) {
       return DEFAULT_SETTINGS;
     }
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return DEFAULT_SETTINGS;
+    }
+    const p = parsed as Record<string, unknown>;
+    return {
+      theme:
+        typeof p.theme === 'string'
+          ? (p.theme as KeyboardThemeName)
+          : DEFAULT_SETTINGS.theme,
+      keyHeight:
+        p.keyHeight === 'compact' ||
+        p.keyHeight === 'normal' ||
+        p.keyHeight === 'tall'
+          ? p.keyHeight
+          : DEFAULT_SETTINGS.keyHeight,
+      shuffleEnabled:
+        typeof p.shuffleEnabled === 'boolean'
+          ? p.shuffleEnabled
+          : DEFAULT_SETTINGS.shuffleEnabled,
+      shuffleMode:
+        p.shuffleMode === 'everyKey' ||
+        p.shuffleMode === 'onOpen' ||
+        p.shuffleMode === 'manual'
+          ? p.shuffleMode
+          : DEFAULT_SETTINGS.shuffleMode,
+      swapsEnabled:
+        typeof p.swapsEnabled === 'boolean'
+          ? p.swapsEnabled
+          : DEFAULT_SETTINGS.swapsEnabled,
+      swaps:
+        p.swaps && typeof p.swaps === 'object' && !Array.isArray(p.swaps)
+          ? (p.swaps as Record<string, string>)
+          : DEFAULT_SETTINGS.swaps,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
 export function shuffleLetters(prev: string, avoidChar?: string): string {
-  const arr = 'abcdefghijklmnopqrstuvwxyz'.split('');
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  const next = arr.join('');
-  if (next === prev) {
-    return shuffleLetters(prev, avoidChar);
-  }
-  if (avoidChar && next.indexOf(avoidChar) === prev.indexOf(avoidChar)) {
-    return shuffleLetters(prev, avoidChar);
+  const prevIdx = avoidChar ? prev.indexOf(avoidChar) : -1;
+  let next = prev;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const arr = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    next = arr.join('');
+    if (
+      next !== prev &&
+      (!avoidChar || prevIdx < 0 || next.indexOf(avoidChar) !== prevIdx)
+    ) {
+      return next;
+    }
   }
   return next;
 }
@@ -116,26 +158,28 @@ export function KeyboardSettingsProvider({
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<KeyboardSettings>(loadSettings);
-  const [setupCompleted, setSetupCompleted] = useState<boolean>(
-    () => storage.getBoolean(SETUP_DONE_KEY) ?? false,
-  );
-
-  useEffect(() => {
-    if (Platform.OS === 'android') {
-      NativeModules.KeyboardSystem?.syncSettings(JSON.stringify(settings));
+  const [setupCompleted, setSetupCompleted] = useState<boolean>(() => {
+    try {
+      return storage.getBoolean(SETUP_DONE_KEY) ?? false;
+    } catch {
+      return false;
     }
-  }, [settings]);
+  });
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const updateSettings = useCallback((patch: Partial<KeyboardSettings>) => {
-    setSettings(prev => {
-      const next = { ...prev, ...patch };
-      try {
-        storage.set(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors in mock mode
-      }
-      return next;
-    });
+    const next = { ...settingsRef.current, ...patch };
+    settingsRef.current = next;
+    try {
+      storage.set(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors in mock mode
+    }
+    if (Platform.OS === 'android') {
+      NativeModules.KeyboardSystem?.syncSettings(JSON.stringify(next));
+    }
+    setSettings(next);
   }, []);
 
   const markSetupCompleted = useCallback(() => {

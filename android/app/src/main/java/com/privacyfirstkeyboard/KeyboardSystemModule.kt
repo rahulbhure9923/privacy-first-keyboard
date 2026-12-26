@@ -1,5 +1,6 @@
 package com.privacyfirstkeyboard
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -31,10 +32,17 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     private const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
 
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     @Synchronized
     private fun getOrCreateKey(): SecretKey {
+      cachedKey?.let { return it }
       val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-      (keyStore.getKey(KEYSTORE_ALIAS, null) as? SecretKey)?.let { return it }
+      (keyStore.getKey(KEYSTORE_ALIAS, null) as? SecretKey)?.let {
+        cachedKey = it
+        return it
+      }
       return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
         init(
           KeyGenParameterSpec.Builder(
@@ -46,7 +54,7 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
             .setKeySize(256)
             .build(),
         )
-        generateKey()
+        generateKey().also { cachedKey = it }
       }
     }
 
@@ -71,6 +79,7 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
         String(cipher.doFinal(data, GCM_IV_SIZE, data.size - GCM_IV_SIZE), Charsets.UTF_8)
       }
     } catch (_: Exception) {
+      cachedKey = null
       null
     }
   }
@@ -82,23 +91,32 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    reactApplicationContext.startActivity(intent)
+    try {
+      reactApplicationContext.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+      // Ignore if device has no input method settings activity
+    }
   }
 
   @ReactMethod
   fun showInputMethodPicker() {
     UiThreadUtil.runOnUiThread {
       val imm =
-        reactApplicationContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-      imm.showInputMethodPicker()
+        reactApplicationContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+      imm?.showInputMethodPicker()
     }
   }
 
   @ReactMethod(isBlockingSynchronousMethod = true)
   fun getMmkvKey(): String {
     val prefs = reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.getString(MMKV_KEY_PREF, null)?.let { encoded ->
-      decrypt(encoded)?.takeIf { it.length == 32 }?.let { return it }
+    val existing = prefs.getString(MMKV_KEY_PREF, null)
+    if (existing != null) {
+      val decrypted = decrypt(existing)
+      if (decrypted != null && decrypted.length == 32) {
+        return decrypted
+      }
+      throw IllegalStateException("Failed to decrypt stored MMKV key")
     }
     // 24 random bytes base64-encoded = exact 32 ASCII bytes required for MMKV AES-256
     val keyBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
@@ -109,11 +127,15 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
 
   @ReactMethod
   fun syncSettings(json: String) {
-    reactApplicationContext
-      .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .edit()
-      .putString(SETTINGS_KEY, encrypt(json))
-      .apply()
+    try {
+      reactApplicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(SETTINGS_KEY, encrypt(json))
+        .apply()
+    } catch (_: Exception) {
+      // Avoid crashing the bridge thread on transient keystore errors
+    }
   }
 
   @ReactMethod
@@ -121,7 +143,8 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     try {
       val pkg = reactApplicationContext.packageName
       val imm =
-        reactApplicationContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        reactApplicationContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+          ?: return promise.reject("KEYBOARD_STATUS_ERROR", "InputMethodManager unavailable")
       val enabled = imm.enabledInputMethodList.any { it.packageName == pkg }
       val defaultIme = Settings.Secure.getString(
         reactApplicationContext.contentResolver,
