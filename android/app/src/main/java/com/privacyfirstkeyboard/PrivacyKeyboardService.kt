@@ -9,6 +9,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.UserManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -164,7 +165,11 @@ class PrivacyKeyboardService : InputMethodService() {
       )
       setOnApplyWindowInsetsListener { v, insets ->
         val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-          insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+          // captionBar is Android's own row with the hide and globe icons; bottomPad() already adds 12dp.
+          maxOf(
+            insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
+            insets.getInsets(WindowInsets.Type.captionBar()).bottom - dp(12f),
+          )
         } else {
           @Suppress("DEPRECATION")
           insets.systemWindowInsetBottom
@@ -188,7 +193,8 @@ class PrivacyKeyboardService : InputMethodService() {
     shuffleOn = settings.shuffleEnabled
     swapsOn = settings.swapsEnabled
     shift = false
-    if (shuffleOn && settings.shuffleMode == "onOpen") {
+    val firstEveryKey = settings.shuffleMode == "everyKey" && order == defaultOrder
+    if (shuffleOn && (settings.shuffleMode == "onOpen" || firstEveryKey)) {
       order = shuffleLetters(order, null)
     } else if (!shuffleOn) {
       order = defaultOrder
@@ -201,6 +207,8 @@ class PrivacyKeyboardService : InputMethodService() {
   }
 
   private fun loadSettings() {
+    // After a restart, saved settings can't be read until the first unlock, so use the defaults.
+    if (!getSystemService(UserManager::class.java).isUserUnlocked) return
     val prefs = getSharedPreferences(KeyboardSystemModule.PREFS_NAME, Context.MODE_PRIVATE)
     val raw = prefs.getString(KeyboardSystemModule.SETTINGS_KEY, null) ?: return
     if (raw == lastRaw) return
