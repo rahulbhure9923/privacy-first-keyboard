@@ -2,15 +2,16 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { NativeModules, Platform } from 'react-native';
+import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import { createMMKV, deleteMMKV, existsMMKV } from 'react-native-mmkv';
 import type { KeyboardThemeName } from '../theme';
 
-export type ShuffleMode = 'everyKey' | 'onOpen' | 'manual';
+export type ShuffleMode = 'everyKey' | 'onOpen';
 export type KeyHeight = 'compact' | 'normal' | 'tall';
 
 export const KEY_HEIGHT_DP: Record<KeyHeight, number> = {
@@ -101,9 +102,7 @@ function loadSettings(): KeyboardSettings {
           ? p.shuffleEnabled
           : DEFAULT_SETTINGS.shuffleEnabled,
       shuffleMode:
-        p.shuffleMode === 'everyKey' ||
-        p.shuffleMode === 'onOpen' ||
-        p.shuffleMode === 'manual'
+        p.shuffleMode === 'everyKey' || p.shuffleMode === 'onOpen'
           ? p.shuffleMode
           : DEFAULT_SETTINGS.shuffleMode,
       swapsEnabled:
@@ -117,6 +116,23 @@ function loadSettings(): KeyboardSettings {
     };
   } catch {
     return DEFAULT_SETTINGS;
+  }
+}
+
+// The keyboard's own shuffle and swap buttons save these two settings outside the app.
+function withKeyboardButtons(
+  settings: KeyboardSettings,
+  json: string | null | undefined,
+): KeyboardSettings {
+  try {
+    const saved = JSON.parse(json ?? '{}');
+    return {
+      ...settings,
+      shuffleEnabled: saved.shuffleEnabled ?? settings.shuffleEnabled,
+      swapsEnabled: saved.swapsEnabled ?? settings.swapsEnabled,
+    };
+  } catch {
+    return settings;
   }
 }
 
@@ -157,7 +173,14 @@ export function KeyboardSettingsProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [settings, setSettings] = useState<KeyboardSettings>(loadSettings);
+  const [settings, setSettings] = useState<KeyboardSettings>(() =>
+    Platform.OS === 'android'
+      ? withKeyboardButtons(
+          loadSettings(),
+          NativeModules.KeyboardSystem?.getSyncedSettings(),
+        )
+      : loadSettings(),
+  );
   const [setupCompleted, setSetupCompleted] = useState<boolean>(() => {
     try {
       return storage.getBoolean(SETUP_DONE_KEY) ?? false;
@@ -167,6 +190,17 @@ export function KeyboardSettingsProvider({
   });
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(
+      'keyboardSettingsSaved',
+      (json: string) => {
+        settingsRef.current = withKeyboardButtons(settingsRef.current, json);
+        setSettings(settingsRef.current);
+      },
+    );
+    return () => sub.remove();
+  }, []);
 
   const updateSettings = useCallback((patch: Partial<KeyboardSettings>) => {
     const next = { ...settingsRef.current, ...patch };

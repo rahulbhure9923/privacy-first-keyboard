@@ -36,6 +36,9 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     private const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
 
+    // Tells the app when the keyboard's own buttons change a setting.
+    internal var onKeyboardSave: ((String) -> Unit)? = null
+
     @Volatile
     private var cachedKey: SecretKey? = null
 
@@ -91,6 +94,20 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
 
   override fun getName(): String = "KeyboardSystem"
 
+  override fun initialize() {
+    super.initialize()
+    onKeyboardSave = { json ->
+      if (reactApplicationContext.hasActiveReactInstance()) {
+        reactApplicationContext.emitDeviceEvent("keyboardSettingsSaved", json)
+      }
+    }
+  }
+
+  override fun invalidate() {
+    onKeyboardSave = null
+    super.invalidate()
+  }
+
   @ReactMethod
   fun openKeyboardSettings() {
     val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
@@ -133,6 +150,13 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     prefs.edit().putString(MMKV_KEY_PREF, encrypt(key)).apply()
     return key
   }
+
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun getSyncedSettings(): String? =
+    reactApplicationContext
+      .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+      .getString(SETTINGS_KEY, null)
+      ?.let { decrypt(it) }
 
   @ReactMethod
   fun syncSettings(json: String) {

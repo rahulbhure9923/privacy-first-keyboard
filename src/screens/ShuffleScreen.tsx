@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { RadioRow } from '../components/RadioRow';
+import { SwitchRow } from '../components/SwitchRow';
 import {
   DEFAULT_KEY_ORDER,
   shuffleLetters,
@@ -31,13 +32,8 @@ const SHUFFLE_OPTIONS: {
   },
   {
     mode: 'onOpen',
-    title: 'Each time the keyboard opens',
+    title: 'Once, when the keyboard opens',
     subtitle: 'Lighter. Easier for everyday typing.',
-  },
-  {
-    mode: 'manual',
-    title: 'Only when I tap Shuffle',
-    subtitle: 'You decide when.',
   },
 ];
 
@@ -62,17 +58,23 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
   };
 
   const handleSelectMode = (mode: ShuffleMode) => {
-    updateSettings({ shuffleMode: mode, shuffleEnabled: true });
+    updateSettings({ shuffleMode: mode });
     setLastKey(null);
     if (mode === 'onOpen') {
       moveKeys();
     }
   };
 
+  const toggleShuffle = () => {
+    updateSettings({ shuffleEnabled: !settings.shuffleEnabled });
+    setBeforeOrder(DEFAULT_KEY_ORDER);
+    setCurrentOrder(shuffleLetters(DEFAULT_KEY_ORDER));
+    setLastKey(null);
+  };
+
   const idleHint: Record<ShuffleMode, string> = {
     everyKey: 'Tap any key below',
     onOpen: 'Moved, as if you reopened it',
-    manual: 'Tap the shuffle icon below',
   };
 
   const trail =
@@ -105,89 +107,101 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
           back into letters.
         </Text>
 
-        <View style={styles.beforeBand}>
-          <View style={styles.beforeHeader}>
-            <Text
-              variant="titleSmall"
-              maxFontSizeMultiplier={1.3}
-              style={styles.beforeTitle}
-            >
-              Before
-            </Text>
-            <Text
-              variant="labelSmall"
-              accessibilityLiveRegion="polite"
-              maxFontSizeMultiplier={1.3}
-              style={styles.trailText}
-            >
-              {trail}
-            </Text>
-          </View>
+        <SwitchRow
+          label={settings.shuffleEnabled ? 'Shuffle is on' : 'Shuffle is off'}
+          subtitle="Password and PIN boxes always start shuffled."
+          checked={settings.shuffleEnabled}
+          accessibilityLabel="Shuffle"
+          onToggle={toggleShuffle}
+        />
 
-          <View
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-            style={styles.miniRows}
-          >
-            {beforeRows.map((row, idx) => (
-              <View key={idx} style={styles.miniRow}>
-                {row.map(ch => {
-                  const hot = ch === lastKey;
-                  return (
-                    <View
-                      key={ch}
-                      style={[
-                        styles.miniKey,
-                        {
-                          backgroundColor: hot
-                            ? theme.colors.primary
-                            : theme.colors.surface,
-                        },
-                      ]}
-                    >
-                      <Text
-                        maxFontSizeMultiplier={1.0}
-                        style={[
-                          styles.miniKeyText,
-                          {
-                            color: hot
-                              ? theme.colors.onPrimary
-                              : theme.colors.onSurface,
-                          },
-                        ]}
-                      >
-                        {ch}
-                      </Text>
-                    </View>
-                  );
-                })}
+        {settings.shuffleEnabled ? (
+          <>
+            <View style={styles.beforeBand}>
+              <View style={styles.beforeHeader}>
+                <Text
+                  variant="titleSmall"
+                  maxFontSizeMultiplier={1.3}
+                  style={styles.beforeTitle}
+                >
+                  Before
+                </Text>
+                <Text
+                  variant="labelSmall"
+                  accessibilityLiveRegion="polite"
+                  maxFontSizeMultiplier={1.3}
+                  style={styles.trailText}
+                >
+                  {trail}
+                </Text>
               </View>
-            ))}
-          </View>
-        </View>
 
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="When to shuffle"
-          style={styles.radioGroup}
-        >
-          <Text
-            variant="titleSmall"
-            maxFontSizeMultiplier={1.3}
-            style={styles.sectionLabel}
-          >
-            When to shuffle
-          </Text>
-          {SHUFFLE_OPTIONS.map(opt => (
-            <RadioRow
-              key={opt.mode}
-              title={opt.title}
-              subtitle={opt.subtitle}
-              selected={settings.shuffleMode === opt.mode}
-              onPress={() => handleSelectMode(opt.mode)}
-            />
-          ))}
-        </View>
+              <View
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={styles.miniRows}
+              >
+                {beforeRows.map((row, idx) => (
+                  <View key={idx} style={styles.miniRow}>
+                    {row.map(ch => {
+                      const hot = ch === lastKey;
+                      return (
+                        <View
+                          key={ch}
+                          style={[
+                            styles.miniKey,
+                            {
+                              backgroundColor: hot
+                                ? theme.colors.primary
+                                : theme.colors.surface,
+                            },
+                          ]}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={1.0}
+                            style={[
+                              styles.miniKeyText,
+                              {
+                                color: hot
+                                  ? theme.colors.onPrimary
+                                  : theme.colors.onSurface,
+                              },
+                            ]}
+                          >
+                            {ch}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="When to shuffle"
+              style={styles.radioGroup}
+            >
+              <Text
+                variant="titleSmall"
+                maxFontSizeMultiplier={1.3}
+                style={styles.sectionLabel}
+              >
+                When to shuffle
+              </Text>
+              {SHUFFLE_OPTIONS.map(opt => (
+                <RadioRow
+                  key={opt.mode}
+                  title={opt.title}
+                  subtitle={opt.subtitle}
+                  selected={settings.shuffleMode === opt.mode}
+                  onPress={() => handleSelectMode(opt.mode)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <Text
           variant="bodySmall"
@@ -202,19 +216,23 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
 
       <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
         <KeyboardPreview
-          order={currentOrder}
-          shuffleOn
+          order={settings.shuffleEnabled ? currentOrder : DEFAULT_KEY_ORDER}
+          shuffleOn={settings.shuffleEnabled}
           swapsOn={false}
           swaps={settings.swaps}
-          highlightedKey={lastKey}
+          highlightedKey={settings.shuffleEnabled ? lastKey : null}
           theme={settings.theme}
           keyHeight={settings.keyHeight}
           onKey={ch => {
-            if (settings.shuffleMode === 'everyKey' && /^[a-z]$/.test(ch)) {
+            if (
+              settings.shuffleEnabled &&
+              settings.shuffleMode === 'everyKey' &&
+              /^[a-z]$/.test(ch)
+            ) {
               moveKeys(ch);
             }
           }}
-          onToggleShuffle={() => moveKeys()}
+          onToggleShuffle={toggleShuffle}
           onToggleSwaps={() => {}}
         />
       </View>

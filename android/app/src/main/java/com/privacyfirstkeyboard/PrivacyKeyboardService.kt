@@ -9,12 +9,15 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserManager
+import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
@@ -50,7 +53,9 @@ class PrivacyKeyboardService : InputMethodService() {
   )
 
   private val defaultOrder = "qwertyuiopasdfghjklzxcvbnm"
+  private val defaultDigits = "1234567890"
   private val symbols = "1234567890@#₹_&-+()*\"':;!?"
+  private val moreSymbols = "$%^=/\\|~`€[]{}<>£¥¢•°×÷§©®"
   private val secureRandom = SecureRandom()
 
   private val classicTheme = ThemeColors(
@@ -120,10 +125,19 @@ class PrivacyKeyboardService : InputMethodService() {
   private var settings = Settings()
   private var lastRaw: String? = null
   private var order = defaultOrder
+  private var digits = defaultDigits
   private var shuffleOn = true
   private var swapsOn = false
   private var shift = false
+  private var capsLock = false
+  private var lastShiftAt = 0L
   private var sym = false
+  private var symPage2 = false
+  // Set for number boxes, which get a number pad: the three extra keys it shows.
+  private var padKeys: String? = null
+  // Null until the first text box opens.
+  private var secretBox: Boolean? = null
+  private var renderedLayout: Any? = null
   private data class CharKeyViews(val label: TextView, val dot: View?)
   private data class ToggleViews(val btn: FrameLayout, val icon: ImageView, val bar: View)
 
@@ -133,6 +147,8 @@ class PrivacyKeyboardService : InputMethodService() {
   private var swapsToggleViews: ToggleViews? = null
   private var shiftKeyView: FrameLayout? = null
   private var shiftIconView: ImageView? = null
+  private var shiftLabelView: TextView? = null
+  private var capsBarView: View? = null
   private var symLabelView: TextView? = null
   private var navBottomInset: Int = 0
   private val deleteHandler = Handler(Looper.getMainLooper())
@@ -155,8 +171,6 @@ class PrivacyKeyboardService : InputMethodService() {
 
   override fun onCreateInputView(): View {
     loadSettings()
-    shuffleOn = settings.shuffleEnabled
-    swapsOn = settings.swapsEnabled
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       layoutParams = ViewGroup.LayoutParams(
@@ -188,21 +202,82 @@ class PrivacyKeyboardService : InputMethodService() {
 
   override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
     super.onStartInputView(info, restarting)
-    val old = settings
     loadSettings()
-    shuffleOn = settings.shuffleEnabled
-    swapsOn = settings.swapsEnabled
-    shift = false
-    val firstEveryKey = settings.shuffleMode == "everyKey" && order == defaultOrder
-    if (shuffleOn && (settings.shuffleMode == "onOpen" || firstEveryKey)) {
-      order = shuffleLetters(order, null)
-    } else if (!shuffleOn) {
-      order = defaultOrder
+    val inputType = info?.inputType ?: 0
+    padKeys = when (inputType and InputType.TYPE_MASK_CLASS) {
+      InputType.TYPE_CLASS_NUMBER -> "-,."
+      InputType.TYPE_CLASS_PHONE -> "+*#"
+      InputType.TYPE_CLASS_DATETIME -> "-/:"
+      else -> null
     }
-    if (settings.theme != old.theme || settings.keyHeight != old.keyHeight) {
-      renderKeyboard()
-    } else {
-      updateCharKeys()
+    if (padKeys != null) sym = false
+    val secret = isSecretBox(inputType)
+    // "restarting" is the same box again, for example after the app cleared its text.
+    val newBox = !restarting || secret != secretBox
+    if (newBox) {
+      shuffleOn = secret || settings.shuffleEnabled
+      swapsOn = settings.swapsEnabled
+      capsLock = false
+    }
+    secretBox = secret
+    shift = capsLock
+    if (!shuffleOn || (newBox && settings.shuffleMode == "onOpen") || order == defaultOrder) {
+      resetOrder()
+    }
+    if (renderedLayout != currentLayout()) renderKeyboard()
+    updateCharKeys()
+  }
+
+  private fun currentLayout(): Any = Triple(settings.theme, settings.keyHeight, padKeys)
+
+  private fun currentChars(): String = when {
+    padKeys != null -> if (shuffleOn) digits else defaultDigits
+    sym -> if (symPage2) moreSymbols else symbols
+    else -> if (shuffleOn) order else defaultOrder
+  }
+
+  private fun resetOrder() {
+    order = if (shuffleOn) shuffleLetters(order, null) else defaultOrder
+    digits = if (shuffleOn) shuffleLetters(digits, null) else defaultDigits
+  }
+
+  private fun isSecretBox(inputType: Int): Boolean {
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return when (inputType and InputType.TYPE_MASK_CLASS) {
+      InputType.TYPE_CLASS_TEXT ->
+        variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+          variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+          variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+      // Codes sent by SMS use plain number boxes, so only amounts (decimal or signed) are left out.
+      InputType.TYPE_CLASS_NUMBER ->
+        variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD ||
+          (inputType and (InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED)) == 0
+      else -> false
+    }
+  }
+
+  private fun saveSettings(update: Settings.() -> Settings) {
+    loadSettings()
+    settings = settings.update()
+    if (!getSystemService(UserManager::class.java).isUserUnlocked) return
+    try {
+      val json = JSONObject()
+        .put("theme", settings.theme)
+        .put("keyHeight", settings.keyHeight)
+        .put("shuffleEnabled", settings.shuffleEnabled)
+        .put("shuffleMode", settings.shuffleMode)
+        .put("swapsEnabled", settings.swapsEnabled)
+        .put("swaps", JSONObject(settings.swaps))
+        .toString()
+      val raw = KeyboardSystemModule.encrypt(json)
+      getSharedPreferences(KeyboardSystemModule.PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KeyboardSystemModule.SETTINGS_KEY, raw)
+        .apply()
+      lastRaw = raw
+      KeyboardSystemModule.onKeyboardSave?.invoke(json)
+    } catch (_: Exception) {
+      // Keep typing if the settings can't be saved
     }
   }
 
@@ -266,7 +341,7 @@ class PrivacyKeyboardService : InputMethodService() {
     val prevIdx = if (avoidChar != null) prev.indexOf(avoidChar) else -1
     var next = prev
     for (attempt in 0 until 20) {
-      val chars = defaultOrder.toCharArray()
+      val chars = prev.toCharArray()
       for (i in chars.size - 1 downTo 1) {
         val j = secureRandom.nextInt(i + 1)
         val tmp = chars[i]
@@ -289,6 +364,10 @@ class PrivacyKeyboardService : InputMethodService() {
     swapsToggleViews = null
     shiftKeyView = null
     shiftIconView = null
+    shiftLabelView = null
+    capsBarView = null
+    symLabelView = null
+    renderedLayout = currentLayout()
 
     val t = themeFor(settings.theme)
     val h = keyHeightPx()
@@ -314,21 +393,29 @@ class PrivacyKeyboardService : InputMethodService() {
     topBar.addView(
       buildTopToggle(R.drawable.ic_key_shuffle, "Toggle shuffle", shuffleOn, t, { shuffleToggleViews = it }) {
         shuffleOn = !shuffleOn
-        order = if (shuffleOn) shuffleLetters(order, null) else defaultOrder
+        resetOrder()
         updateCharKeys()
+        // Password boxes always start shuffled, so a tap there is for that box only.
+        if (secretBox != true) saveSettings { copy(shuffleEnabled = shuffleOn) }
       },
     )
-    topBar.addView(
-      buildTopToggle(R.drawable.ic_key_swap, "Toggle swaps", swapsOn, t, { swapsToggleViews = it }) {
-        swapsOn = !swapsOn
-        updateCharKeys()
-      }.apply {
-        (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
-      },
-    )
+    if (padKeys == null) {
+      topBar.addView(
+        buildTopToggle(R.drawable.ic_key_swap, "Toggle swaps", swapsOn, t, { swapsToggleViews = it }) {
+          swapsOn = !swapsOn
+          updateCharKeys()
+          saveSettings { copy(swapsEnabled = swapsOn) }
+        }.apply {
+          (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
+        },
+      )
+    }
     root.addView(topBar)
 
-    val chars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+    padKeys?.let {
+      renderNumberPad(root, it, h, t)
+      return
+    }
 
     // Row 1: 10 keys
     val row1 = LinearLayout(this).apply {
@@ -391,12 +478,34 @@ class PrivacyKeyboardService : InputMethodService() {
         onCreated = { key, _, _ ->
           shiftKeyView = key
           shiftIconView = key.getChildAt(0) as? ImageView
+          shiftLabelView = TextView(this).apply {
+            setTextColor(t.text)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+          }
+          key.addView(shiftLabelView)
+          capsBarView = View(this).apply {
+            background = GradientDrawable().apply {
+              setColor(t.activeText)
+              cornerRadius = dp(2f).toFloat()
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(14f), dp(3f)).apply {
+              gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+              bottomMargin = dp(5f)
+            }
+          }
+          key.addView(capsBarView)
         },
       ) {
-        if (!sym) {
-          shift = !shift
-          updateCharKeys()
+        if (sym) {
+          symPage2 = !symPage2
+        } else {
+          val now = SystemClock.uptimeMillis()
+          capsLock = shift && !capsLock && now - lastShiftAt <= ViewConfiguration.getDoubleTapTimeout()
+          shift = capsLock || !shift
+          lastShiftAt = now
         }
+        updateCharKeys()
       },
     )
     val row3Middle = LinearLayout(this).apply {
@@ -411,22 +520,7 @@ class PrivacyKeyboardService : InputMethodService() {
     }
     row3.addView(row3Middle)
     row3.addView(
-      buildKeyCap(
-        label = "",
-        width = specialW,
-        height = h,
-        bgColor = t.specialKey,
-        textColor = t.text,
-        edgeColor = t.edge,
-        fontSizeSp = 19f,
-        rightMargin = 0,
-        iconRes = R.drawable.ic_key_backspace,
-        iconSizeDp = 23f,
-        contentDesc = "Backspace",
-        repeatOnHold = true,
-      ) {
-        sendBackspace()
-      },
+      buildBackspaceKey(specialW, h, t),
     )
     root.addView(row3)
 
@@ -453,7 +547,8 @@ class PrivacyKeyboardService : InputMethodService() {
         onCreated = { _, tv, _ -> symLabelView = tv },
       ) {
         sym = !sym
-        shift = false
+        symPage2 = false
+        shift = capsLock
         updateCharKeys()
       },
     )
@@ -473,22 +568,7 @@ class PrivacyKeyboardService : InputMethodService() {
       },
     )
     row4.addView(
-      buildKeyCap(
-        label = "",
-        width = keyW,
-        height = h,
-        bgColor = t.specialKey,
-        textColor = t.text,
-        edgeColor = t.edge,
-        fontSizeSp = 16f,
-        rightMargin = keyGap,
-        iconRes = R.drawable.ic_key_globe,
-        iconSizeDp = 20f,
-        contentDesc = "Switch keyboard",
-      ) {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showInputMethodPicker()
-      },
+      buildGlobeKey(keyW, h, t, keyGap),
     )
     row4.addView(
       buildKeyCap(
@@ -523,38 +603,122 @@ class PrivacyKeyboardService : InputMethodService() {
       },
     )
     row4.addView(
-      buildKeyCap(
-        label = "",
-        width = specialW,
-        height = h,
-        bgColor = t.activeKey,
-        textColor = t.activeText,
-        edgeColor = t.edge,
-        fontSizeSp = 20f,
-        rightMargin = 0,
-        iconRes = R.drawable.ic_key_enter,
-        iconSizeDp = 22f,
-        contentDesc = "Enter",
-      ) {
-        val ic = currentInputConnection
-        if (ic != null) {
-          val imeOptions = currentInputEditorInfo?.imeOptions ?: 0
-          val imeAction = imeOptions and EditorInfo.IME_MASK_ACTION
-          val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-          if (!noEnterAction &&
-            imeAction != EditorInfo.IME_ACTION_NONE &&
-            imeAction != EditorInfo.IME_ACTION_UNSPECIFIED
-          ) {
-            ic.performEditorAction(imeAction)
-          } else {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
-          }
-        }
-      },
+      buildEnterKey(specialW, h, t),
     )
     root.addView(row4)
   }
+
+  private fun renderNumberPad(root: LinearLayout, extraKeys: String, h: Int, t: ThemeColors) {
+    val sidePad = dp(5f)
+    val keyGap = dp(5.5f)
+    val keyW = (resources.displayMetrics.widthPixels - 2 * sidePad - 3 * keyGap) / 4
+    for (row in 0 until 4) {
+      val rowView = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.MATCH_PARENT,
+          LinearLayout.LayoutParams.WRAP_CONTENT,
+        )
+        setPadding(sidePad, 0, sidePad, 0)
+      }
+      for (col in 0 until 4) {
+        val margin = if (col < 3) keyGap else 0
+        rowView.addView(
+          when {
+            row < 3 && col < 3 -> buildCharKey(row * 3 + col, keyW, h, t, margin)
+            row == 3 && col == 0 -> buildGlobeKey(keyW, h, t, margin)
+            row == 3 && col == 1 -> buildCharKey(9, keyW, h, t, margin)
+            row == 0 -> buildBackspaceKey(keyW, h, t)
+            row == 3 && col == 3 -> buildEnterKey(keyW, h, t)
+            else -> {
+              val extra = extraKeys[if (col == 2) 2 else row - 1].toString()
+              buildKeyCap(
+                label = extra,
+                width = keyW,
+                height = h,
+                bgColor = t.specialKey,
+                textColor = t.text,
+                edgeColor = t.edge,
+                fontSizeSp = 20f,
+                rightMargin = margin,
+                pressOnDown = true,
+              ) {
+                currentInputConnection?.commitText(extra, 1)
+              }
+            }
+          },
+        )
+      }
+      root.addView(rowView)
+    }
+  }
+
+  private fun buildBackspaceKey(width: Int, height: Int, t: ThemeColors): View =
+    buildKeyCap(
+      label = "",
+      width = width,
+      height = height,
+      bgColor = t.specialKey,
+      textColor = t.text,
+      edgeColor = t.edge,
+      fontSizeSp = 19f,
+      rightMargin = 0,
+      iconRes = R.drawable.ic_key_backspace,
+      iconSizeDp = 23f,
+      contentDesc = "Backspace",
+      repeatOnHold = true,
+    ) {
+      sendBackspace()
+    }
+
+  private fun buildGlobeKey(width: Int, height: Int, t: ThemeColors, rightMargin: Int): View =
+    buildKeyCap(
+      label = "",
+      width = width,
+      height = height,
+      bgColor = t.specialKey,
+      textColor = t.text,
+      edgeColor = t.edge,
+      fontSizeSp = 16f,
+      rightMargin = rightMargin,
+      iconRes = R.drawable.ic_key_globe,
+      iconSizeDp = 20f,
+      contentDesc = "Switch keyboard",
+    ) {
+      val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+      imm?.showInputMethodPicker()
+    }
+
+  private fun buildEnterKey(width: Int, height: Int, t: ThemeColors): View =
+    buildKeyCap(
+      label = "",
+      width = width,
+      height = height,
+      bgColor = t.activeKey,
+      textColor = t.activeText,
+      edgeColor = t.edge,
+      fontSizeSp = 20f,
+      rightMargin = 0,
+      iconRes = R.drawable.ic_key_enter,
+      iconSizeDp = 22f,
+      contentDesc = "Enter",
+    ) {
+      val ic = currentInputConnection
+      if (ic != null) {
+        val imeOptions = currentInputEditorInfo?.imeOptions ?: 0
+        val imeAction = imeOptions and EditorInfo.IME_MASK_ACTION
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        if (!noEnterAction &&
+          imeAction != EditorInfo.IME_ACTION_NONE &&
+          imeAction != EditorInfo.IME_ACTION_UNSPECIFIED
+        ) {
+          ic.performEditorAction(imeAction)
+        } else {
+          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        }
+      }
+    }
 
   private fun buildTopToggle(
     iconRes: Int,
@@ -609,7 +773,7 @@ class PrivacyKeyboardService : InputMethodService() {
   }
 
   private fun updateCharKeys() {
-    val chars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+    val chars = currentChars()
     val count = minOf(charKeyViews.size, chars.length)
     for (i in 0 until count) {
       val ch = chars[i].toString()
@@ -628,9 +792,17 @@ class PrivacyKeyboardService : InputMethodService() {
     updateToggle(shuffleToggleViews, shuffleOn, t)
     updateToggle(swapsToggleViews, swapsOn, t)
     (shiftKeyView?.background as? GradientDrawable)?.setColor(
-      if (shift) t.activeKey else t.specialKey,
+      if (shift && !sym) t.activeKey else t.specialKey,
     )
     shiftIconView?.imageTintList = ColorStateList.valueOf(if (shift) t.activeText else t.text)
+    shiftIconView?.visibility = if (sym) View.INVISIBLE else View.VISIBLE
+    shiftLabelView?.text = if (!sym) "" else if (symPage2) "123" else "=\\<"
+    capsBarView?.visibility = if (capsLock && !sym) View.VISIBLE else View.INVISIBLE
+    shiftKeyView?.contentDescription = when {
+      sym -> if (symPage2) "Numbers" else "More symbols"
+      capsLock -> "Caps lock on"
+      else -> "Shift"
+    }
   }
 
   private fun buildCharKey(
@@ -640,7 +812,7 @@ class PrivacyKeyboardService : InputMethodService() {
     t: ThemeColors,
     rightMargin: Int,
   ): View {
-    val chars = if (sym) symbols else if (shuffleOn) order else defaultOrder
+    val chars = currentChars()
     val ch = chars[index].toString()
     val label = if (!sym && shift) ch.uppercase(Locale.ROOT) else ch
     val hasSwap = !sym && swapsOn && settings.swaps.containsKey(ch)
@@ -651,30 +823,44 @@ class PrivacyKeyboardService : InputMethodService() {
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
-      fontSizeSp = 21f,
+      fontSizeSp = if (padKeys != null) 24f else 21f,
       rightMargin = rightMargin,
       dotColor = t.dot,
       dotVisible = hasSwap,
       pressOnDown = true,
-      extraLeft = if (index == 0 || index == 10) dp(24f) else if (index == 19) dp(5f) else 0,
-      extraRight = if (index == 9 || index == 18) dp(24f) else if (index == 25) dp(5f) else 0,
+      extraLeft = when {
+        padKeys != null -> if (index < 9 && index % 3 == 0) dp(5f) else 0
+        index == 0 || index == 10 -> dp(24f)
+        index == 19 -> dp(5f)
+        else -> 0
+      },
+      extraRight = when {
+        padKeys != null -> 0
+        index == 9 || index == 18 -> dp(24f)
+        index == 25 -> dp(5f)
+        else -> 0
+      },
       onCreated = { _, tv, dot ->
         if (tv != null) charKeyViews.add(CharKeyViews(tv, dot))
       },
     ) {
-      val currentChars = if (sym) symbols else if (shuffleOn) order else defaultOrder
-      if (index < currentChars.length) {
-        val currentCh = currentChars[index].toString()
+      val shown = currentChars()
+      if (index < shown.length) {
+        val currentCh = shown[index].toString()
         var out = if (!sym && swapsOn) settings.swaps[currentCh] ?: currentCh else currentCh
         if (shift && !sym) {
           out = out.uppercase(Locale.ROOT)
         }
-        val reshuffle = shuffleOn && settings.shuffleMode == "everyKey" && !sym
+        val reshuffle = shuffleOn && settings.shuffleMode != "onOpen" && !sym
         val hadShift = shift
-        shift = false
+        shift = capsLock
         currentInputConnection?.commitText(out, 1)
-        if (reshuffle) order = shuffleLetters(order, currentCh[0])
-        if (reshuffle || hadShift) updateCharKeys()
+        if (reshuffle && padKeys != null) {
+          digits = shuffleLetters(digits, currentCh[0])
+        } else if (reshuffle) {
+          order = shuffleLetters(order, currentCh[0])
+        }
+        if (reshuffle || hadShift != shift) updateCharKeys()
       }
     }
   }

@@ -22,7 +22,6 @@ import { FontFamily, useAppTheme, type AppTheme } from '../theme';
 const SHUFFLE_LABELS: Record<ShuffleMode, string> = {
   everyKey: 'Every key',
   onOpen: 'On open',
-  manual: 'Manual',
 };
 
 function capitalize(s: string): string {
@@ -131,7 +130,11 @@ export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
             icon="shuffle"
             title="How shuffle works"
             subtitle="Pick when the keys move"
-            value={SHUFFLE_LABELS[settings.shuffleMode]}
+            value={
+              settings.shuffleEnabled
+                ? SHUFFLE_LABELS[settings.shuffleMode]
+                : 'Off'
+            }
             onPress={() => navigation.navigate('Shuffle')}
           />
           <MenuRow
