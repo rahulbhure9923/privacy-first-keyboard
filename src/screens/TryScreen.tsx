@@ -1,13 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AppState,
-  NativeModules,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
@@ -18,6 +10,7 @@ import {
   shuffleLetters,
   useKeyboardSettings,
 } from '../hooks/useKeyboardSettings';
+import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
@@ -46,21 +39,8 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
   const [remapsOn, setRemapsOn] = useState(true);
   const [order, setOrder] = useState('podwlcqkmsxvrngfazhutjyeib');
   const [log, setLog] = useState<KeyLogEntry[]>([]);
-  const [realKeyboard, setRealKeyboard] = useState(false);
+  const realKeyboard = useRealKeyboard();
   const [typed, setTyped] = useState('');
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') {
-      return;
-    }
-    const refresh = async () => {
-      const status = await NativeModules.KeyboardSystem?.getKeyboardStatus();
-      setRealKeyboard(Boolean(status?.enabled && status?.selected));
-    };
-    refresh();
-    const sub = AppState.addEventListener('focus', refresh);
-    return () => sub.remove();
-  }, []);
 
   const activeSwaps =
     Object.keys(settings.swaps).length > 0 ? settings.swaps : DEMO_SWAPS;

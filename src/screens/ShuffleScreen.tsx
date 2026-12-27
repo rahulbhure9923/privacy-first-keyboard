@@ -1,17 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { RadioRow } from '../components/RadioRow';
 import { SwitchRow } from '../components/SwitchRow';
+import { TryField } from '../components/TryField';
 import {
   DEFAULT_KEY_ORDER,
   shuffleLetters,
   useKeyboardSettings,
   type ShuffleMode,
 } from '../hooks/useKeyboardSettings';
+import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
@@ -41,6 +48,7 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { settings, updateSettings } = useKeyboardSettings();
+  const realKeyboard = useRealKeyboard();
   const styles = useMemo(
     () => makeStyles(theme, insets.top),
     [theme, insets.top],
@@ -91,10 +99,11 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
   const kbTray = keyboardThemes[settings.theme].tray;
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <AppBar title="How shuffle works" onBack={navigation.goBack} />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
@@ -107,6 +116,8 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
           back into letters.
         </Text>
 
+        {realKeyboard ? <TryField /> : null}
+
         <SwitchRow
           label={settings.shuffleEnabled ? 'Shuffle is on' : 'Shuffle is off'}
           subtitle="Password and PIN boxes always start shuffled."
@@ -117,66 +128,68 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
 
         {settings.shuffleEnabled ? (
           <>
-            <View style={styles.beforeBand}>
-              <View style={styles.beforeHeader}>
-                <Text
-                  variant="titleSmall"
-                  maxFontSizeMultiplier={1.3}
-                  style={styles.beforeTitle}
-                >
-                  Before
-                </Text>
-                <Text
-                  variant="labelSmall"
-                  accessibilityLiveRegion="polite"
-                  maxFontSizeMultiplier={1.3}
-                  style={styles.trailText}
-                >
-                  {trail}
-                </Text>
-              </View>
+            {realKeyboard === false ? (
+              <View style={styles.beforeBand}>
+                <View style={styles.beforeHeader}>
+                  <Text
+                    variant="titleSmall"
+                    maxFontSizeMultiplier={1.3}
+                    style={styles.beforeTitle}
+                  >
+                    Before
+                  </Text>
+                  <Text
+                    variant="labelSmall"
+                    accessibilityLiveRegion="polite"
+                    maxFontSizeMultiplier={1.3}
+                    style={styles.trailText}
+                  >
+                    {trail}
+                  </Text>
+                </View>
 
-              <View
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
-                style={styles.miniRows}
-              >
-                {beforeRows.map((row, idx) => (
-                  <View key={idx} style={styles.miniRow}>
-                    {row.map(ch => {
-                      const hot = ch === lastKey;
-                      return (
-                        <View
-                          key={ch}
-                          style={[
-                            styles.miniKey,
-                            {
-                              backgroundColor: hot
-                                ? theme.colors.primary
-                                : theme.colors.surface,
-                            },
-                          ]}
-                        >
-                          <Text
-                            maxFontSizeMultiplier={1.0}
+                <View
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.miniRows}
+                >
+                  {beforeRows.map((row, idx) => (
+                    <View key={idx} style={styles.miniRow}>
+                      {row.map(ch => {
+                        const hot = ch === lastKey;
+                        return (
+                          <View
+                            key={ch}
                             style={[
-                              styles.miniKeyText,
+                              styles.miniKey,
                               {
-                                color: hot
-                                  ? theme.colors.onPrimary
-                                  : theme.colors.onSurface,
+                                backgroundColor: hot
+                                  ? theme.colors.primary
+                                  : theme.colors.surface,
                               },
                             ]}
                           >
-                            {ch}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
+                            <Text
+                              maxFontSizeMultiplier={1.0}
+                              style={[
+                                styles.miniKeyText,
+                                {
+                                  color: hot
+                                    ? theme.colors.onPrimary
+                                    : theme.colors.onSurface,
+                                },
+                              ]}
+                            >
+                              {ch}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             <View
               accessibilityRole="radiogroup"
@@ -214,29 +227,31 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
         </Text>
       </ScrollView>
 
-      <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
-        <KeyboardPreview
-          order={settings.shuffleEnabled ? currentOrder : DEFAULT_KEY_ORDER}
-          shuffleOn={settings.shuffleEnabled}
-          swapsOn={false}
-          swaps={settings.swaps}
-          highlightedKey={settings.shuffleEnabled ? lastKey : null}
-          theme={settings.theme}
-          keyHeight={settings.keyHeight}
-          onKey={ch => {
-            if (
-              settings.shuffleEnabled &&
-              settings.shuffleMode === 'everyKey' &&
-              /^[a-z]$/.test(ch)
-            ) {
-              moveKeys(ch);
-            }
-          }}
-          onToggleShuffle={toggleShuffle}
-          onToggleSwaps={() => {}}
-        />
-      </View>
-    </View>
+      {realKeyboard === false ? (
+        <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
+          <KeyboardPreview
+            order={settings.shuffleEnabled ? currentOrder : DEFAULT_KEY_ORDER}
+            shuffleOn={settings.shuffleEnabled}
+            swapsOn={false}
+            swaps={settings.swaps}
+            highlightedKey={settings.shuffleEnabled ? lastKey : null}
+            theme={settings.theme}
+            keyHeight={settings.keyHeight}
+            onKey={ch => {
+              if (
+                settings.shuffleEnabled &&
+                settings.shuffleMode === 'everyKey' &&
+                /^[a-z]$/.test(ch)
+              ) {
+                moveKeys(ch);
+              }
+            }}
+            onToggleShuffle={toggleShuffle}
+            onToggleSwaps={() => {}}
+          />
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
   );
 }
 

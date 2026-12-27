@@ -1,16 +1,24 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { SwitchRow } from '../components/SwitchRow';
+import { TryField } from '../components/TryField';
 import {
   DEFAULT_KEY_ORDER,
   useKeyboardSettings,
   type KeyHeight,
 } from '../hooks/useKeyboardSettings';
+import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
@@ -39,6 +47,7 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { settings, updateSettings } = useKeyboardSettings();
+  const realKeyboard = useRealKeyboard();
   const styles = useMemo(
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
@@ -48,10 +57,11 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
     THEME_LIST.find(t => t.key === settings.theme)?.label ?? 'Classic';
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <AppBar title="Themes" onBack={navigation.goBack} />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
@@ -63,6 +73,8 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
           <Text style={styles.introBold}>{currentName} is on.</Text> Tap a
           theme and your keyboard changes right away.
         </Text>
+
+        {realKeyboard ? <TryField /> : null}
 
         <View
           accessibilityRole="radiogroup"
@@ -204,20 +216,22 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
         />
       </ScrollView>
 
-      <View style={styles.kbWrap}>
-        <KeyboardPreview
-          order={DEFAULT_KEY_ORDER}
-          shuffleOn={false}
-          swapsOn={false}
-          swaps={settings.swaps}
-          theme={settings.theme}
-          keyHeight={settings.keyHeight}
-          onKey={() => {}}
-          onToggleShuffle={() => {}}
-          onToggleSwaps={() => {}}
-        />
-      </View>
-    </View>
+      {realKeyboard === false ? (
+        <View style={styles.kbWrap}>
+          <KeyboardPreview
+            order={DEFAULT_KEY_ORDER}
+            shuffleOn={false}
+            swapsOn={false}
+            swaps={settings.swaps}
+            theme={settings.theme}
+            keyHeight={settings.keyHeight}
+            onKey={() => {}}
+            onToggleShuffle={() => {}}
+            onToggleSwaps={() => {}}
+          />
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
   );
 }
 

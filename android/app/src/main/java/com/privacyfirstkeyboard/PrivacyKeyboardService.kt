@@ -352,6 +352,7 @@ class PrivacyKeyboardService : InputMethodService() {
       }
     }
     rootContainer = root
+    KeyboardSystemModule.onAppSave = { root.post { applyAppSettings() } }
     renderKeyboard()
     return root
   }
@@ -385,6 +386,24 @@ class PrivacyKeyboardService : InputMethodService() {
     }
     if (renderedLayout != currentLayout()) renderKeyboard()
     updateCharKeys()
+  }
+
+  private fun applyAppSettings() {
+    if (!isInputViewShown) return
+    val old = settings
+    loadSettings()
+    if (settings.shuffleEnabled != old.shuffleEnabled || settings.shuffleMode != old.shuffleMode) {
+      shuffleOn = secretBox == true || settings.shuffleEnabled
+      resetOrder()
+    }
+    if (settings.swapsEnabled != old.swapsEnabled) swapsOn = settings.swapsEnabled
+    if (renderedLayout != currentLayout()) renderKeyboard()
+    updateCharKeys()
+  }
+
+  override fun onDestroy() {
+    KeyboardSystemModule.onAppSave = null
+    super.onDestroy()
   }
 
   private fun currentLayout(): Any =

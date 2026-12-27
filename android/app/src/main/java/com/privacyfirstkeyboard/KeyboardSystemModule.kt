@@ -39,6 +39,9 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     // Tells the app when the keyboard's own buttons change a setting.
     internal var onKeyboardSave: ((String) -> Unit)? = null
 
+    // Tells an open keyboard when the app changes a setting.
+    internal var onAppSave: (() -> Unit)? = null
+
     @Volatile
     private var cachedKey: SecretKey? = null
 
@@ -166,6 +169,7 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
         .edit()
         .putString(SETTINGS_KEY, encrypt(json))
         .apply()
+      onAppSave?.invoke()
     } catch (_: Exception) {
       // Avoid crashing the bridge thread on transient keystore errors
     }
