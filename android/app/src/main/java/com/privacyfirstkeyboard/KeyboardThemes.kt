@@ -1,5 +1,7 @@
 package com.privacyfirstkeyboard
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 
 internal data class ThemeColors(
@@ -60,7 +62,7 @@ private val themes = mapOf(
     key = Color.parseColor("#2A1E16"),
     text = Color.parseColor("#F4ECE2"),
     specialKey = Color.parseColor("#211A15"),
-    activeKey = Color.parseColor("#C27A26"),
+    activeKey = Color.parseColor("#E3DACC"),
     activeText = Color.parseColor("#17120E"),
     edge = Color.argb(191, 0, 0, 0),
     dot = Color.parseColor("#C27A26"),
@@ -77,4 +79,8 @@ private val themes = mapOf(
   ),
 )
 
-internal fun themeFor(name: String): ThemeColors = themes[name] ?: classicTheme
+internal fun themeFor(context: Context, name: String): ThemeColors {
+  val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+  val shown = if (name == "system" && nightMode == Configuration.UI_MODE_NIGHT_YES) "night" else name
+  return themes[shown] ?: classicTheme
+}

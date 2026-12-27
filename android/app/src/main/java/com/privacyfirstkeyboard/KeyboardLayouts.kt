@@ -25,7 +25,13 @@ internal class KeyboardLayouts(
   }
 
   private fun currentLayout(): Any =
-    listOf(store.settings.theme, store.settings.keyHeight, state.padKeys, state.userPad, showsNumberRow())
+    listOf(
+      themeFor(context, store.settings.theme),
+      store.settings.keyHeight,
+      state.padKeys,
+      state.userPad,
+      showsNumberRow(),
+    )
 
   // In landscape a fifth row would cover most of the screen.
   private fun showsNumberRow(): Boolean =
@@ -46,7 +52,7 @@ internal class KeyboardLayouts(
     keys.clear()
     renderedLayout = currentLayout()
 
-    val t = themeFor(store.settings.theme)
+    val t = themeFor(context, store.settings.theme)
     val h = keyHeightPx()
     val sidePad = dp(5f)
     val keyGap = dp(5.5f)

@@ -5,7 +5,7 @@ import android.os.UserManager
 import org.json.JSONObject
 
 internal data class KeyboardSettings(
-  val theme: String = "classic",
+  val theme: String = "system",
   val keyHeight: String = "normal",
   val shuffleEnabled: Boolean = true,
   val shuffleMode: String = "everyKey",
@@ -79,7 +79,7 @@ internal class SettingsStore(private val context: Context) {
         }
       }
       settings = KeyboardSettings(
-        theme = json.optString("theme", "classic"),
+        theme = json.optString("theme", "system"),
         keyHeight = json.optString("keyHeight", "normal"),
         shuffleEnabled = json.optBoolean("shuffleEnabled", true),
         shuffleMode = json.optString("shuffleMode", "everyKey"),

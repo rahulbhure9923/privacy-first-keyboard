@@ -210,7 +210,7 @@ export const keyboardThemes = {
   paper: { tray: '#F8F5F0', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#7A4A1D', activeText: '#FFF8EE' },
   amber: { tray: '#B9731F', key: '#FFF8EE', text: '#241B14', specialKey: '#E3DACC', activeKey: '#2A1E16', activeText: '#FFF8EE' },
   cocoa: { tray: '#7A4A1D', key: '#F1EAE0', text: '#241B14', specialKey: '#E3DACC', activeKey: '#2A1E16', activeText: '#FFF8EE' },
-  night: { tray: '#17120E', key: '#2A1E16', text: '#F4ECE2', specialKey: '#211A15', activeKey: '#C27A26', activeText: '#17120E' },
+  night: { tray: '#17120E', key: '#2A1E16', text: '#F4ECE2', specialKey: '#211A15', activeKey: '#E3DACC', activeText: '#17120E' },
   contrast: { tray: '#241B14', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#C27A26', activeText: '#17120E' },
 } as const satisfies Record<string, KeyboardTheme>;
 

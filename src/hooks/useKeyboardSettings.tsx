@@ -7,7 +7,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
+import {
+  DeviceEventEmitter,
+  NativeModules,
+  Platform,
+  useColorScheme,
+} from 'react-native';
 import { createMMKV, deleteMMKV, existsMMKV } from 'react-native-mmkv';
 import type { KeyboardThemeName } from '../theme';
 
@@ -23,7 +28,7 @@ export const KEY_HEIGHT_DP: Record<KeyHeight, number> = {
 export const DEFAULT_KEY_ORDER = 'qwertyuiopasdfghjklzxcvbnm';
 
 export type KeyboardSettings = {
-  theme: KeyboardThemeName;
+  theme: KeyboardThemeName | 'system';
   keyHeight: KeyHeight;
   shuffleEnabled: boolean;
   shuffleMode: ShuffleMode;
@@ -36,7 +41,7 @@ export type KeyboardSettings = {
 };
 
 const DEFAULT_SETTINGS: KeyboardSettings = {
-  theme: 'classic',
+  theme: 'system',
   keyHeight: 'normal',
   shuffleEnabled: true,
   shuffleMode: 'everyKey',
@@ -97,7 +102,7 @@ function loadSettings(): KeyboardSettings {
     return {
       theme:
         typeof p.theme === 'string'
-          ? (p.theme as KeyboardThemeName)
+          ? (p.theme as KeyboardSettings['theme'])
           : DEFAULT_SETTINGS.theme,
       keyHeight:
         p.keyHeight === 'compact' ||
@@ -184,6 +189,8 @@ export function shuffleLetters(prev: string, avoidChar?: string): string {
 
 type KeyboardSettingsContextValue = {
   settings: KeyboardSettings;
+  /** The theme on show, with 'system' already turned into light or dark. */
+  keyboardTheme: KeyboardThemeName;
   updateSettings: (patch: Partial<KeyboardSettings>) => void;
   setupCompleted: boolean;
   markSetupCompleted: () => void;
@@ -212,6 +219,10 @@ export function KeyboardSettingsProvider({
       return false;
     }
   });
+  const phoneIsDark = useColorScheme() === 'dark';
+  const systemTheme = phoneIsDark ? 'night' : 'classic';
+  const keyboardTheme =
+    settings.theme === 'system' ? systemTheme : settings.theme;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -252,11 +263,18 @@ export function KeyboardSettingsProvider({
   const value = useMemo(
     () => ({
       settings,
+      keyboardTheme,
       updateSettings,
       setupCompleted,
       markSetupCompleted,
     }),
-    [settings, updateSettings, setupCompleted, markSetupCompleted],
+    [
+      settings,
+      keyboardTheme,
+      updateSettings,
+      setupCompleted,
+      markSetupCompleted,
+    ],
   );
 
   return (

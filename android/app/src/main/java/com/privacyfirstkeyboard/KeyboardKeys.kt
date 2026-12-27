@@ -84,7 +84,7 @@ internal class KeyboardKeys(
       it.text = if (state.sym) "abc" else "123"
       (it.parent as View).contentDescription = it.text
     }
-    val t = themeFor(store.settings.theme)
+    val t = themeFor(context, store.settings.theme)
     updateToggle(shuffleToggleViews, state.shuffleOn, t)
     updateToggle(swapsToggleViews, state.swapsOn, t)
     (shiftKeyView?.background as? GradientDrawable)?.setColor(
