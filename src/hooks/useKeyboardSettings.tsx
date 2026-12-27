@@ -31,6 +31,7 @@ export type KeyboardSettings = {
   keyVibrate: boolean;
   keyPopup: boolean;
   keySound: boolean;
+  numberRow: boolean;
   swaps: Record<string, string>;
 };
 
@@ -43,6 +44,7 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
   keyVibrate: true,
   keyPopup: false,
   keySound: false,
+  numberRow: false,
   swaps: {},
 };
 
@@ -127,6 +129,10 @@ function loadSettings(): KeyboardSettings {
         typeof p.keySound === 'boolean'
           ? p.keySound
           : DEFAULT_SETTINGS.keySound,
+      numberRow:
+        typeof p.numberRow === 'boolean'
+          ? p.numberRow
+          : DEFAULT_SETTINGS.numberRow,
       swaps:
         p.swaps && typeof p.swaps === 'object' && !Array.isArray(p.swaps)
           ? (p.swaps as Record<string, string>)

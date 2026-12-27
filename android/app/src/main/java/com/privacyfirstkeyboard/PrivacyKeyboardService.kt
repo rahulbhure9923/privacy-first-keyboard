@@ -2,6 +2,7 @@ package com.privacyfirstkeyboard
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -24,6 +25,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -31,7 +33,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
 import java.security.SecureRandom
+import java.text.BreakIterator
 import java.util.Locale
+import kotlin.math.abs
 
 class PrivacyKeyboardService : InputMethodService() {
 
@@ -55,6 +59,7 @@ class PrivacyKeyboardService : InputMethodService() {
     val keyVibrate: Boolean = true,
     val keyPopup: Boolean = false,
     val keySound: Boolean = false,
+    val numberRow: Boolean = false,
     val swaps: Map<String, String> = emptyMap(),
   )
 
@@ -137,6 +142,19 @@ class PrivacyKeyboardService : InputMethodService() {
   private var shift = false
   private var capsLock = false
   private var lastShiftAt = 0L
+  // The user's own shift tap wins over automatic capitals until the next letter.
+  private var manualShift = false
+  private var typedLetter = false
+  private var pressCount = 0
+  private var hasSelection = false
+  private var lastSpaceAt = 0L
+  private var spaceMadeStop = false
+  private var spacePending = false
+  private var sliding = false
+  private var slideText: BreakIterator? = null
+  private var slideOffset = 0
+  private var slidePos = 0
+  private var slideSteps = 0
   private var sym = false
   private var symPage2 = false
   // Set for number boxes, which get a number pad: the three extra keys it shows.
@@ -147,11 +165,12 @@ class PrivacyKeyboardService : InputMethodService() {
   private var secretBox: Boolean? = null
   private var renderedLayout: Any? = null
   private var renderedWidth = 0
-  private data class CharKeyViews(val label: TextView, val dot: View?)
+  private data class CharKeyViews(val label: TextView, val dot: View?, val hint: View?)
   private data class ToggleViews(val btn: FrameLayout, val icon: ImageView, val bar: View)
 
   private var rootContainer: LinearLayout? = null
   private val charKeyViews = mutableListOf<CharKeyViews>()
+  private val numberRowViews = mutableListOf<TextView>()
   private var shuffleToggleViews: ToggleViews? = null
   private var swapsToggleViews: ToggleViews? = null
   private var shiftKeyView: FrameLayout? = null
@@ -165,16 +184,130 @@ class PrivacyKeyboardService : InputMethodService() {
   private var popupKey: View? = null
   private var navBottomInset: Int = 0
   private val deleteHandler = Handler(Looper.getMainLooper())
+  private var deleteRepeats = 0
   private val deleteRepeatRunnable = object : Runnable {
     override fun run() {
-      sendBackspace()
-      deleteHandler.postDelayed(this, 60L)
+      deleteRepeats++
+      // About 1.5 seconds of holding, then whole words.
+      if (deleteRepeats > 18 && isPlainText()) {
+        deleteWord()
+        deleteHandler.postDelayed(this, 250L)
+      } else {
+        sendBackspace()
+        deleteHandler.postDelayed(this, 60L)
+      }
     }
   }
 
   private fun sendBackspace() {
     currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
     currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+  }
+
+  private fun deleteWord() {
+    val before = currentInputConnection?.getTextBeforeCursor(64, 0)
+    if (before.isNullOrEmpty()) {
+      sendBackspace()
+      return
+    }
+    var start = before.trimEnd().length
+    while (start > 0 && !before[start - 1].isWhitespace()) start--
+    if (before[start].isLowSurrogate()) start++
+    currentInputConnection?.deleteSurroundingText(before.length - start, 0)
+  }
+
+  private fun isPlainText(): Boolean {
+    val inputType = currentInputEditorInfo?.inputType ?: 0
+    return secretBox != true &&
+      inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+  }
+
+  // Null when the app didn't ask for capitals, so shift is left alone.
+  private fun wantsCapital(): Boolean? {
+    val inputType = currentInputEditorInfo?.inputType ?: 0
+    val capFlags = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+      InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+      InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+    if (capsLock || manualShift || !isPlainText() || inputType and capFlags == 0) return null
+    return currentInputConnection?.getCursorCapsMode(inputType)?.let { it != 0 }
+  }
+
+  override fun onUpdateSelection(
+    oldSelStart: Int,
+    oldSelEnd: Int,
+    newSelStart: Int,
+    newSelEnd: Int,
+    candidatesStart: Int,
+    candidatesEnd: Int,
+  ) {
+    super.onUpdateSelection(
+      oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd,
+    )
+    hasSelection = newSelStart != newSelEnd
+    // Right after a letter the answer is always "no", so don't slow typing by asking the app.
+    val inputType = currentInputEditorInfo?.inputType ?: 0
+    val skip = typedLetter && inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS == 0
+    typedLetter = false
+    if (skip || !isInputViewShown) return
+    val capital = wantsCapital() ?: return
+    if (capital != shift) {
+      shift = capital
+      updateCharKeys()
+    }
+  }
+
+  private fun typeSpace() {
+    val ic = currentInputConnection ?: return
+    val now = SystemClock.uptimeMillis()
+    spaceMadeStop = false
+    if (now - lastSpaceAt <= 700L && isPlainText()) {
+      val before = ic.getTextBeforeCursor(2, 0)
+      if (before?.length == 2 && before[0].isLetterOrDigit() && before[1] == ' ') {
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(1, 0)
+        ic.commitText(". ", 1)
+        ic.endBatchEdit()
+        spaceMadeStop = true
+        lastSpaceAt = 0L
+        return
+      }
+    }
+    ic.commitText(" ", 1)
+    lastSpaceAt = now
+  }
+
+  private fun slideCursor(dx: Float) {
+    val ic = currentInputConnection ?: return
+    if (!sliding) {
+      if (abs(dx) < dp(16f)) return
+      sliding = true
+      lastSpaceAt = 0L
+      // Space types on touch, so take it back now that this is a slide.
+      if (!spacePending) {
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(if (spaceMadeStop) 2 else 1, 0)
+        if (spaceMadeStop) ic.commitText(" ", 1)
+        ic.endBatchEdit()
+      }
+      val shown = ic.getExtractedText(ExtractedTextRequest(), 0)
+      val text = shown?.text?.toString() ?: return
+      slideText = BreakIterator.getCharacterInstance().apply { setText(text) }
+      slideOffset = shown.startOffset
+      slidePos = shown.selectionEnd.coerceIn(0, text.length)
+      slideSteps = 0
+    }
+    val text = slideText ?: return
+    val steps = (dx / dp(9f)).toInt()
+    val from = slidePos
+    while (slideSteps < steps) {
+      if (slidePos < text.last()) slidePos = text.following(slidePos)
+      slideSteps++
+    }
+    while (slideSteps > steps) {
+      if (slidePos > 0) slidePos = text.preceding(slidePos)
+      slideSteps--
+    }
+    if (slidePos != from) ic.setSelection(slideOffset + slidePos, slideOffset + slidePos)
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {
@@ -241,10 +374,12 @@ class PrivacyKeyboardService : InputMethodService() {
       shuffleOn = secret || settings.shuffleEnabled
       swapsOn = settings.swapsEnabled
       capsLock = false
+      manualShift = false
       userPad = false
     }
     secretBox = secret
-    shift = capsLock
+    hasSelection = info != null && info.initialSelStart != info.initialSelEnd
+    shift = wantsCapital() ?: capsLock
     if (!shuffleOn || (newBox && settings.shuffleMode == "onOpen") || order == defaultOrder) {
       resetOrder()
     }
@@ -252,7 +387,13 @@ class PrivacyKeyboardService : InputMethodService() {
     updateCharKeys()
   }
 
-  private fun currentLayout(): Any = listOf(settings.theme, settings.keyHeight, padKeys, userPad)
+  private fun currentLayout(): Any =
+    listOf(settings.theme, settings.keyHeight, padKeys, userPad, showsNumberRow())
+
+  // In landscape a fifth row would cover most of the screen.
+  private fun showsNumberRow(): Boolean =
+    settings.numberRow && !isPad() &&
+      resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
 
   private fun isPad(): Boolean = padKeys != null || userPad
 
@@ -296,6 +437,7 @@ class PrivacyKeyboardService : InputMethodService() {
         .put("keyVibrate", settings.keyVibrate)
         .put("keyPopup", settings.keyPopup)
         .put("keySound", settings.keySound)
+        .put("numberRow", settings.numberRow)
         .put("swaps", JSONObject(settings.swaps))
         .toString()
       val raw = KeyboardSystemModule.encrypt(json)
@@ -345,6 +487,7 @@ class PrivacyKeyboardService : InputMethodService() {
         keyVibrate = json.optBoolean("keyVibrate", true),
         keyPopup = json.optBoolean("keyPopup", false),
         keySound = json.optBoolean("keySound", false),
+        numberRow = json.optBoolean("numberRow", false),
         swaps = swapsMap,
       )
       lastRaw = raw
@@ -392,6 +535,7 @@ class PrivacyKeyboardService : InputMethodService() {
     val root = rootContainer ?: return
     root.removeAllViews()
     charKeyViews.clear()
+    numberRowViews.clear()
     shuffleToggleViews = null
     swapsToggleViews = null
     shiftKeyView = null
@@ -454,6 +598,15 @@ class PrivacyKeyboardService : InputMethodService() {
     if (userPad) {
       renderUserPad(root, h, t)
       return
+    }
+
+    if (showsNumberRow()) {
+      val numberRow = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(sidePad, 0, sidePad, 0)
+      }
+      for (i in 0 until 10) numberRow.addView(buildNumberRowKey(i, keyW, h, t, if (i < 9) keyGap else 0))
+      root.addView(numberRow)
     }
 
     // Row 1: 10 keys
@@ -540,8 +693,9 @@ class PrivacyKeyboardService : InputMethodService() {
           symPage2 = !symPage2
         } else {
           val now = SystemClock.uptimeMillis()
-          capsLock = shift && !capsLock && now - lastShiftAt <= ViewConfiguration.getDoubleTapTimeout()
+          capsLock = !capsLock && now - lastShiftAt <= ViewConfiguration.getDoubleTapTimeout()
           shift = capsLock || !shift
+          manualShift = true
           lastShiftAt = now
         }
         updateCharKeys()
@@ -587,7 +741,7 @@ class PrivacyKeyboardService : InputMethodService() {
       ) {
         sym = !sym
         symPage2 = false
-        shift = capsLock
+        shift = wantsCapital() ?: capsLock
         updateCharKeys()
       },
     )
@@ -622,8 +776,16 @@ class PrivacyKeyboardService : InputMethodService() {
         weight = 1f,
         contentDesc = "Space",
         pressOnDown = true,
+        onMove = { slideCursor(it) },
+        onUp = {
+          if (spacePending && !sliding) typeSpace()
+          slideText = null
+        },
       ) {
-        currentInputConnection?.commitText(" ", 1)
+        sliding = false
+        // A space would replace selected text, so wait in case this is a slide.
+        spacePending = hasSelection
+        if (!spacePending) typeSpace()
       },
     )
     row4.addView(
@@ -916,6 +1078,11 @@ class PrivacyKeyboardService : InputMethodService() {
       (views.label.parent as View).contentDescription = label
       views.dot?.visibility =
         if (!sym && swapsOn && settings.swaps.containsKey(ch)) View.VISIBLE else View.INVISIBLE
+      views.hint?.visibility = if (canHoldForNumber()) View.VISIBLE else View.INVISIBLE
+    }
+    numberRowViews.forEachIndexed { i, view ->
+      view.text = (if (shuffleOn) digits else defaultDigits)[i].toString()
+      (view.parent as View).contentDescription = view.text
     }
     symLabelView?.let {
       it.text = if (sym) "abc" else "123"
@@ -940,6 +1107,35 @@ class PrivacyKeyboardService : InputMethodService() {
       else -> "Shift"
     }
   }
+
+  private fun buildNumberRowKey(
+    index: Int,
+    width: Int,
+    height: Int,
+    t: ThemeColors,
+    rightMargin: Int,
+  ): View =
+    buildKeyCap(
+      label = defaultDigits[index].toString(),
+      width = width,
+      height = height,
+      bgColor = t.specialKey,
+      textColor = t.text,
+      edgeColor = t.edge,
+      fontSizeSp = 19f,
+      rightMargin = rightMargin,
+      pressOnDown = true,
+      extraLeft = if (index == 0) dp(5f) else 0,
+      extraRight = if (index == 9) dp(5f) else 0,
+      onCreated = { _, tv, _ -> if (tv != null) numberRowViews.add(tv) },
+    ) {
+      val digit = (if (shuffleOn) digits else defaultDigits)[index]
+      currentInputConnection?.commitText(digit.toString(), 1)
+      if (shuffleOn && settings.shuffleMode != "onOpen") {
+        digits = shuffleLetters(digits, digit)
+        updateCharKeys()
+      }
+    }
 
   private fun buildCharKey(
     index: Int,
@@ -977,8 +1173,25 @@ class PrivacyKeyboardService : InputMethodService() {
         index == 25 -> dp(5f)
         else -> 0
       },
-      onCreated = { _, tv, dot ->
-        if (tv != null) charKeyViews.add(CharKeyViews(tv, dot))
+      onHold = if (index < 10 && !isPad()) ({ typeHeldNumber(index) }) else null,
+      onCreated = { key, tv, dot ->
+        val hint = if (index < 10 && !isPad()) {
+          TextView(this).apply {
+            text = defaultDigits[index].toString()
+            setTextColor(t.text)
+            alpha = 0.6f
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = FrameLayout.LayoutParams(
+              FrameLayout.LayoutParams.WRAP_CONTENT,
+              FrameLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(4f) }
+          }
+        } else {
+          null
+        }
+        if (hint != null) key.addView(hint)
+        if (tv != null) charKeyViews.add(CharKeyViews(tv, dot, hint))
       },
     ) {
       val shown = currentChars()
@@ -991,6 +1204,9 @@ class PrivacyKeyboardService : InputMethodService() {
         val reshuffle = shuffleOn && settings.shuffleMode != "onOpen" && !sym
         val hadShift = shift
         shift = capsLock
+        manualShift = false
+        lastShiftAt = 0L
+        typedLetter = !sym && !isPad()
         currentInputConnection?.commitText(out, 1)
         if (reshuffle && isPad()) {
           digits = shuffleLetters(digits, currentCh[0])
@@ -1000,6 +1216,21 @@ class PrivacyKeyboardService : InputMethodService() {
         if (reshuffle || hadShift != shift) updateCharKeys()
       }
     }
+  }
+
+  // Off in password boxes: the numbers never move, so a finger's position would give them away.
+  private fun canHoldForNumber(): Boolean = !sym && !isPad() && isPlainText()
+
+  // The letter was typed on touch, so swap it for the number. Returns the number, or null if not used.
+  private fun typeHeldNumber(index: Int): String? {
+    if (!canHoldForNumber()) return null
+    val ic = currentInputConnection ?: return null
+    val number = defaultDigits[index].toString()
+    ic.beginBatchEdit()
+    ic.deleteSurroundingText(1, 0)
+    ic.commitText(number, 1)
+    ic.endBatchEdit()
+    return number
   }
 
   private fun signalKeyPress(key: View, contentDesc: String?, popupText: String?) {
@@ -1076,6 +1307,9 @@ class PrivacyKeyboardService : InputMethodService() {
     pressOnDown: Boolean = false,
     extraLeft: Int = 0,
     extraRight: Int = 0,
+    onHold: (() -> String?)? = null,
+    onMove: ((Float) -> Unit)? = null,
+    onUp: (() -> Unit)? = null,
     onCreated: ((FrameLayout, TextView?, View?) -> Unit)? = null,
     onPress: () -> Unit,
   ): View {
@@ -1159,16 +1393,28 @@ class PrivacyKeyboardService : InputMethodService() {
 
     onCreated?.invoke(key, labelView, dotView)
 
+    var downX = 0f
+    var pressId = 0
+    val holdRunnable = Runnable {
+      // Another key pressed meanwhile means the last typed letter is no longer this one.
+      if (pressId == pressCount) onHold?.invoke()?.let { signalKeyPress(key, null, it) }
+    }
     edge.setOnTouchListener { v, event ->
       val inside = event.x in 0f..v.width.toFloat() && event.y in 0f..v.height.toFloat()
       when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
           key.alpha = 0.6f
+          downX = event.x
+          pressId = ++pressCount
+          if (onHold != null) {
+            key.postDelayed(holdRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+          }
           // Read before onPress, which may shuffle this key to another letter.
           val pressed = if (pressOnDown && contentDesc != "Space") labelView?.text?.toString() else null
           if (repeatOnHold || pressOnDown) onPress()
           signalKeyPress(key, contentDesc, pressed)
           if (repeatOnHold) {
+            deleteRepeats = 0
             deleteHandler.removeCallbacks(deleteRepeatRunnable)
             deleteHandler.postDelayed(deleteRepeatRunnable, 400L)
           }
@@ -1178,10 +1424,14 @@ class PrivacyKeyboardService : InputMethodService() {
           if (repeatOnHold && !inside) {
             deleteHandler.removeCallbacks(deleteRepeatRunnable)
           }
+          if (!inside) key.removeCallbacks(holdRunnable)
+          onMove?.invoke(event.x - downX)
           true
         }
         MotionEvent.ACTION_UP -> {
           key.alpha = 1f
+          key.removeCallbacks(holdRunnable)
+          onUp?.invoke()
           // Stay a moment, so quick taps can still be seen.
           key.postDelayed({ hidePopup(key) }, 80L)
           if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
@@ -1193,6 +1443,7 @@ class PrivacyKeyboardService : InputMethodService() {
         }
         MotionEvent.ACTION_CANCEL -> {
           key.alpha = 1f
+          key.removeCallbacks(holdRunnable)
           hidePopup(key)
           if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
           true

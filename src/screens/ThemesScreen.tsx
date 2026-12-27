@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
+import { SwitchRow } from '../components/SwitchRow';
 import {
   DEFAULT_KEY_ORDER,
   useKeyboardSettings,
@@ -194,6 +195,13 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
             })}
           </View>
         </View>
+
+        <SwitchRow
+          label="Number row"
+          subtitle="Shows 1 to 0 above the letters."
+          checked={settings.numberRow}
+          onToggle={() => updateSettings({ numberRow: !settings.numberRow })}
+        />
       </ScrollView>
 
       <View style={styles.kbWrap}>
