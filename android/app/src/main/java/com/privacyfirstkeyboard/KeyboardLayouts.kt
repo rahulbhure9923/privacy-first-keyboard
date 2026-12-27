@@ -51,6 +51,7 @@ internal class KeyboardLayouts(
     root.removeAllViews()
     keys.clear()
     renderedLayout = currentLayout()
+    state.numberRowShown = showsNumberRow()
 
     val t = themeFor(context, store.settings.theme)
     val h = keyHeightPx()
