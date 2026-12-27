@@ -44,6 +44,7 @@ internal class KeyboardKeys(
   private var symLabelView: TextView? = null
   private var globeKeyView: FrameLayout? = null
   private var globeLabelView: TextView? = null
+  private var enterKeyView: FrameLayout? = null
 
   private fun dp(value: Float): Int = context.dp(value)
 
@@ -59,6 +60,7 @@ internal class KeyboardKeys(
     symLabelView = null
     globeKeyView = null
     globeLabelView = null
+    enterKeyView = null
   }
 
   fun update() {
@@ -99,6 +101,29 @@ internal class KeyboardKeys(
       state.sym -> if (state.symPage2) "Numbers" else "More symbols"
       state.capsLock -> "Caps lock on"
       else -> "Shift"
+    }
+    updateEnterKey()
+  }
+
+  private fun updateEnterKey() {
+    val (icon, name) = when (enterAction()) {
+      EditorInfo.IME_ACTION_SEARCH -> R.drawable.ic_key_search to "Search"
+      EditorInfo.IME_ACTION_SEND -> R.drawable.ic_key_send to "Send"
+      EditorInfo.IME_ACTION_GO -> R.drawable.ic_key_next to "Go"
+      EditorInfo.IME_ACTION_NEXT -> R.drawable.ic_key_next to "Next"
+      EditorInfo.IME_ACTION_DONE -> R.drawable.ic_key_done to "Done"
+      else -> R.drawable.ic_key_enter to "Enter"
+    }
+    (enterKeyView?.getChildAt(0) as? ImageView)?.setImageResource(icon)
+    enterKeyView?.contentDescription = name
+  }
+
+  // What the text box wants Enter to do. Null when it should be a plain Enter.
+  private fun enterAction(): Int? {
+    val imeOptions = context.currentInputEditorInfo?.imeOptions ?: 0
+    if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+    return (imeOptions and EditorInfo.IME_MASK_ACTION).takeIf {
+      it != EditorInfo.IME_ACTION_NONE && it != EditorInfo.IME_ACTION_UNSPECIFIED
     }
   }
 
@@ -401,17 +426,13 @@ internal class KeyboardKeys(
       iconRes = R.drawable.ic_key_enter,
       iconSizeDp = 22f,
       contentDesc = "Enter",
+      onCreated = { key, _, _ -> enterKeyView = key },
     ) {
       val ic = context.currentInputConnection
       if (ic != null) {
-        val imeOptions = context.currentInputEditorInfo?.imeOptions ?: 0
-        val imeAction = imeOptions and EditorInfo.IME_MASK_ACTION
-        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        if (!noEnterAction &&
-          imeAction != EditorInfo.IME_ACTION_NONE &&
-          imeAction != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
-          ic.performEditorAction(imeAction)
+        val action = enterAction()
+        if (action != null) {
+          ic.performEditorAction(action)
         } else {
           ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
           ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
