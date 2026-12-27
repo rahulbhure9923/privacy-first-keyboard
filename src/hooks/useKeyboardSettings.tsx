@@ -28,6 +28,9 @@ export type KeyboardSettings = {
   shuffleEnabled: boolean;
   shuffleMode: ShuffleMode;
   swapsEnabled: boolean;
+  keyVibrate: boolean;
+  keyPopup: boolean;
+  keySound: boolean;
   swaps: Record<string, string>;
 };
 
@@ -37,6 +40,9 @@ const DEFAULT_SETTINGS: KeyboardSettings = {
   shuffleEnabled: true,
   shuffleMode: 'everyKey',
   swapsEnabled: false,
+  keyVibrate: true,
+  keyPopup: false,
+  keySound: false,
   swaps: {},
 };
 
@@ -109,6 +115,18 @@ function loadSettings(): KeyboardSettings {
         typeof p.swapsEnabled === 'boolean'
           ? p.swapsEnabled
           : DEFAULT_SETTINGS.swapsEnabled,
+      keyVibrate:
+        typeof p.keyVibrate === 'boolean'
+          ? p.keyVibrate
+          : DEFAULT_SETTINGS.keyVibrate,
+      keyPopup:
+        typeof p.keyPopup === 'boolean'
+          ? p.keyPopup
+          : DEFAULT_SETTINGS.keyPopup,
+      keySound:
+        typeof p.keySound === 'boolean'
+          ? p.keySound
+          : DEFAULT_SETTINGS.keySound,
       swaps:
         p.swaps && typeof p.swaps === 'object' && !Array.isArray(p.swaps)
           ? (p.swaps as Record<string, string>)

@@ -14,6 +14,7 @@ import {
   Lock,
   Palette,
   Shuffle,
+  Vibrate,
   X,
 } from 'lucide-react-native';
 
@@ -24,6 +25,7 @@ const icons = {
   theme: Palette,
   guide: ListChecks,
   keyboard: Keyboard,
+  keyPress: Vibrate,
   lock: Lock,
   check: Check,
   close: X,

@@ -3,9 +3,11 @@ package com.privacyfirstkeyboard
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +16,7 @@ import android.os.UserManager
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -49,6 +52,9 @@ class PrivacyKeyboardService : InputMethodService() {
     val shuffleEnabled: Boolean = true,
     val shuffleMode: String = "everyKey",
     val swapsEnabled: Boolean = false,
+    val keyVibrate: Boolean = true,
+    val keyPopup: Boolean = false,
+    val keySound: Boolean = false,
     val swaps: Map<String, String> = emptyMap(),
   )
 
@@ -155,6 +161,8 @@ class PrivacyKeyboardService : InputMethodService() {
   private var symLabelView: TextView? = null
   private var globeKeyView: FrameLayout? = null
   private var globeLabelView: TextView? = null
+  private var popupView: TextView? = null
+  private var popupKey: View? = null
   private var navBottomInset: Int = 0
   private val deleteHandler = Handler(Looper.getMainLooper())
   private val deleteRepeatRunnable = object : Runnable {
@@ -171,6 +179,7 @@ class PrivacyKeyboardService : InputMethodService() {
 
   override fun onFinishInputView(finishingInput: Boolean) {
     deleteHandler.removeCallbacks(deleteRepeatRunnable)
+    hidePopup(popupKey)
     super.onFinishInputView(finishingInput)
   }
 
@@ -284,6 +293,9 @@ class PrivacyKeyboardService : InputMethodService() {
         .put("shuffleEnabled", settings.shuffleEnabled)
         .put("shuffleMode", settings.shuffleMode)
         .put("swapsEnabled", settings.swapsEnabled)
+        .put("keyVibrate", settings.keyVibrate)
+        .put("keyPopup", settings.keyPopup)
+        .put("keySound", settings.keySound)
         .put("swaps", JSONObject(settings.swaps))
         .toString()
       val raw = KeyboardSystemModule.encrypt(json)
@@ -330,6 +342,9 @@ class PrivacyKeyboardService : InputMethodService() {
         shuffleEnabled = json.optBoolean("shuffleEnabled", true),
         shuffleMode = json.optString("shuffleMode", "everyKey"),
         swapsEnabled = json.optBoolean("swapsEnabled", false),
+        keyVibrate = json.optBoolean("keyVibrate", true),
+        keyPopup = json.optBoolean("keyPopup", false),
+        keySound = json.optBoolean("keySound", false),
         swaps = swapsMap,
       )
       lastRaw = raw
@@ -987,6 +1002,61 @@ class PrivacyKeyboardService : InputMethodService() {
     }
   }
 
+  private fun signalKeyPress(key: View, contentDesc: String?, popupText: String?) {
+    // Nothing in password boxes: it would help people nearby follow the typing.
+    if (secretBox == true) return
+    if (settings.keyVibrate) key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    if (settings.keySound) {
+      val sound = when (contentDesc) {
+        "Space" -> AudioManager.FX_KEYPRESS_SPACEBAR
+        "Backspace" -> AudioManager.FX_KEYPRESS_DELETE
+        "Enter" -> AudioManager.FX_KEYPRESS_RETURN
+        else -> AudioManager.FX_KEYPRESS_STANDARD
+      }
+      // -1 is the phone's default volume for key sounds.
+      getSystemService(AudioManager::class.java).playSoundEffect(sound, -1f)
+    }
+    if (settings.keyPopup && popupText != null) showPopup(key, popupText)
+  }
+
+  private fun showPopup(key: View, text: String) {
+    val root = rootContainer ?: return
+    hidePopup(popupKey)
+    val t = themeFor(settings.theme)
+    val popup = TextView(this).apply {
+      this.text = text
+      setTextColor(t.activeText)
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+      gravity = Gravity.CENTER
+      background = GradientDrawable().apply {
+        setColor(t.activeKey)
+        cornerRadius = dp(9f).toFloat()
+      }
+    }
+    val spot = Rect()
+    key.getDrawingRect(spot)
+    root.offsetDescendantRectToMyCoords(key, spot)
+    val width = maxOf(key.width, dp(48f))
+    val height = dp(50f)
+    val left = (spot.centerX() - width / 2).coerceIn(0, maxOf(0, root.width - width))
+    val top = maxOf(0, spot.top - height - dp(3f))
+    popup.measure(
+      View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+    )
+    popup.layout(left, top, left + width, top + height)
+    root.overlay.add(popup)
+    popupView = popup
+    popupKey = key
+  }
+
+  private fun hidePopup(key: View?) {
+    if (key == null || key !== popupKey) return
+    popupView?.let { rootContainer?.overlay?.remove(it) }
+    popupView = null
+    popupKey = null
+  }
+
   private fun buildKeyCap(
     label: String,
     width: Int,
@@ -1094,7 +1164,10 @@ class PrivacyKeyboardService : InputMethodService() {
       when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
           key.alpha = 0.6f
+          // Read before onPress, which may shuffle this key to another letter.
+          val pressed = if (pressOnDown && contentDesc != "Space") labelView?.text?.toString() else null
           if (repeatOnHold || pressOnDown) onPress()
+          signalKeyPress(key, contentDesc, pressed)
           if (repeatOnHold) {
             deleteHandler.removeCallbacks(deleteRepeatRunnable)
             deleteHandler.postDelayed(deleteRepeatRunnable, 400L)
@@ -1109,6 +1182,8 @@ class PrivacyKeyboardService : InputMethodService() {
         }
         MotionEvent.ACTION_UP -> {
           key.alpha = 1f
+          // Stay a moment, so quick taps can still be seen.
+          key.postDelayed({ hidePopup(key) }, 80L)
           if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
           if (inside) {
             key.performClick()
@@ -1118,6 +1193,7 @@ class PrivacyKeyboardService : InputMethodService() {
         }
         MotionEvent.ACTION_CANCEL -> {
           key.alpha = 1f
+          hidePopup(key)
           if (repeatOnHold) deleteHandler.removeCallbacks(deleteRepeatRunnable)
           true
         }
