@@ -195,7 +195,7 @@ export function getTheme(isDark: boolean): AppTheme {
   return isDark ? darkTheme : lightTheme;
 }
 
-/** The six keyboard themes on the Themes page. */
+/** The keyboard themes on the Themes page. */
 export type KeyboardTheme = {
   tray: string;
   key: string;
@@ -212,6 +212,12 @@ export const keyboardThemes = {
   cocoa: { tray: '#7A4A1D', key: '#F1EAE0', text: '#241B14', specialKey: '#E3DACC', activeKey: '#2A1E16', activeText: '#FFF8EE' },
   night: { tray: '#17120E', key: '#2A1E16', text: '#F4ECE2', specialKey: '#211A15', activeKey: '#E3DACC', activeText: '#17120E' },
   contrast: { tray: '#241B14', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#C27A26', activeText: '#17120E' },
+  graphite: { tray: '#1E1F22', key: '#35373B', text: '#F1F2F4', specialKey: '#2A2C30', activeKey: '#A8C7FA', activeText: '#10213D' },
+  black: { tray: '#000000', key: '#1C1C1C', text: '#FFFFFF', specialKey: '#101010', activeKey: '#FFFFFF', activeText: '#000000' },
+  snow: { tray: '#E8EAED', key: '#FFFFFF', text: '#1F2124', specialKey: '#D3D7DC', activeKey: '#2F5FD0', activeText: '#FFFFFF' },
+  ocean: { tray: '#0F1C2E', key: '#1D3049', text: '#EAF2FB', specialKey: '#16263B', activeKey: '#5CC8E0', activeText: '#08202A' },
+  forest: { tray: '#14211A', key: '#24382C', text: '#EAF4EC', specialKey: '#1B2C22', activeKey: '#8FCF9B', activeText: '#0E2013' },
+  lavender: { tray: '#E4DFF2', key: '#FFFFFF', text: '#2A2140', specialKey: '#F1EDF9', activeKey: '#5B3FA0', activeText: '#FFFFFF' },
 } as const satisfies Record<string, KeyboardTheme>;
 
 export type KeyboardThemeName = keyof typeof keyboardThemes;

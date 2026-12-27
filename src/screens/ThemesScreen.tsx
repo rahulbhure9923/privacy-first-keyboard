@@ -36,6 +36,12 @@ const THEME_LIST: { key: KeyboardThemeName; label: string }[] = [
   { key: 'cocoa', label: 'Cocoa' },
   { key: 'night', label: 'Night' },
   { key: 'contrast', label: 'Contrast' },
+  { key: 'graphite', label: 'Graphite' },
+  { key: 'black', label: 'Black' },
+  { key: 'snow', label: 'Snow' },
+  { key: 'ocean', label: 'Ocean' },
+  { key: 'forest', label: 'Forest' },
+  { key: 'lavender', label: 'Lavender' },
 ];
 
 const KEY_HEIGHTS: { key: KeyHeight; label: string }[] = [
