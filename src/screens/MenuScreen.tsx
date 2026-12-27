@@ -146,9 +146,9 @@ export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
           />
           <MenuRow
             icon="keyPress"
-            title="Key press"
-            subtitle="Vibration, popup and sound"
-            onPress={() => navigation.navigate('KeyPress')}
+            title="Preferences"
+            subtitle="Key press and shortcuts"
+            onPress={() => navigation.navigate('Preferences')}
           />
           <MenuRow
             icon="guide"
