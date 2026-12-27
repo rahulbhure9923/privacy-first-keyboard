@@ -19,7 +19,7 @@ import {
 } from '../hooks/useKeyboardSettings';
 import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
-import { keyboardThemes, useAppTheme, type AppTheme } from '../theme';
+import { useAppTheme, type AppTheme } from '../theme';
 
 const DEMO_SWAPS: Record<string, string> = { r: 'a', t: 'm', e: 'k' };
 
@@ -53,7 +53,7 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
   };
 
   const displayText = text.slice(-30);
-  const kbTray = keyboardThemes[keyboardTheme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>

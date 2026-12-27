@@ -1,7 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { FontFamily } from '../theme';
+
+export type KeyOpacity = number | Animated.AnimatedInterpolation<number>;
 
 type KeyCapProps = {
   label?: string;
@@ -9,6 +11,8 @@ type KeyCapProps = {
   width: number;
   height: number;
   backgroundColor: string;
+  /** Fades only the key's background, so its letter stays solid. */
+  backgroundOpacity?: KeyOpacity;
   textColor: string;
   edgeColor?: string;
   fontSize?: number;
@@ -19,12 +23,37 @@ type KeyCapProps = {
   onPress: () => void;
 };
 
+type KeyBackgroundProps = {
+  color: string;
+  opacity: KeyOpacity;
+  radius?: number;
+};
+
+export function KeyBackground({
+  color,
+  opacity,
+  radius = 7,
+}: KeyBackgroundProps) {
+  return (
+    <Animated.View
+      // A new view, or it would keep the last opacity the slider gave it.
+      key={typeof opacity === 'number' ? 'still' : 'live'}
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: color, opacity, borderRadius: radius },
+      ]}
+    />
+  );
+}
+
 export function KeyCap({
   label,
   children,
   width,
   height,
   backgroundColor,
+  backgroundOpacity = 1,
   textColor,
   edgeColor = 'rgba(107,95,85,0.42)',
   fontSize = 21,
@@ -51,10 +80,10 @@ export function KeyCap({
             {
               width,
               height,
-              backgroundColor,
             },
           ]}
         >
+          <KeyBackground color={backgroundColor} opacity={backgroundOpacity} />
           {children ?? (
             <Text
               maxFontSizeMultiplier={1.1}

@@ -2,6 +2,7 @@ package com.privacyfirstkeyboard
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.view.Gravity
 import android.widget.LinearLayout
 
@@ -17,6 +18,8 @@ internal class KeyboardLayouts(
   var renderedWidth = 0
     private set
   private var renderedLayout: Any? = null
+  private var photoName: String? = null
+  private var photoBitmap: Bitmap? = null
 
   private fun dp(value: Float): Int = context.dp(value)
 
@@ -26,7 +29,7 @@ internal class KeyboardLayouts(
 
   private fun currentLayout(): Any =
     listOf(
-      themeFor(context, store.settings.theme),
+      themeFor(context, store.settings),
       store.settings.keyHeight,
       state.padKeys,
       state.userPad,
@@ -46,6 +49,19 @@ internal class KeyboardLayouts(
     else -> dp(46f)
   }
 
+  private fun drawBackground(root: LinearLayout, t: ThemeColors) {
+    if (t.photo?.name != photoName) {
+      photoName = t.photo?.name
+      photoBitmap = photoName?.let { ThemePhotos.load(context, it) }
+    }
+    val bitmap = photoBitmap
+    if (t.photo != null && bitmap != null) {
+      root.background = PhotoBackground(bitmap, t.photo.position, t.photo.shade)
+    } else {
+      root.setBackgroundColor(t.tray)
+    }
+  }
+
   fun render() {
     val root = root ?: return
     root.removeAllViews()
@@ -53,7 +69,7 @@ internal class KeyboardLayouts(
     renderedLayout = currentLayout()
     state.numberRowShown = showsNumberRow()
 
-    val t = themeFor(context, store.settings.theme)
+    val t = themeFor(context, store.settings)
     val h = keyHeightPx()
     val sidePad = dp(5f)
     val keyGap = dp(5.5f)
@@ -63,7 +79,7 @@ internal class KeyboardLayouts(
     val specialW = dp(52f)
     val row3KeyW = ((screenW - 2 * sidePad - 2 * specialW - 6 * keyGap) / 7).coerceIn(dp(24f), keyW)
 
-    root.setBackgroundColor(t.tray)
+    drawBackground(root, t)
     root.setPadding(0, dp(5f), 0, bottomPad())
 
     // Top bar: Shuffle & Swaps toggles

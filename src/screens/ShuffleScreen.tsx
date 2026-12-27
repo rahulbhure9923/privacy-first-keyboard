@@ -22,7 +22,6 @@ import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -96,7 +95,7 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
     beforeOrder.slice(19).split(''),
   ];
 
-  const kbTray = keyboardThemes[keyboardTheme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>

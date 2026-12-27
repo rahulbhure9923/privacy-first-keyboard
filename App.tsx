@@ -9,6 +9,7 @@ import {
   useKeyboardSettings,
 } from './src/hooks/useKeyboardSettings';
 import type { RootStackParamList } from './src/navigation/types';
+import { CreateThemeScreen } from './src/screens/CreateThemeScreen';
 import { MenuScreen } from './src/screens/MenuScreen';
 import { PreferencesScreen } from './src/screens/PreferencesScreen';
 import { Setup1Screen } from './src/screens/Setup1Screen';
@@ -38,6 +39,7 @@ function AppNavigator() {
         <Stack.Screen name="Swaps" component={SwapsScreen} />
         <Stack.Screen name="Shuffle" component={ShuffleScreen} />
         <Stack.Screen name="Themes" component={ThemesScreen} />
+        <Stack.Screen name="CreateTheme" component={CreateThemeScreen} />
         <Stack.Screen name="Preferences" component={PreferencesScreen} />
         <Stack.Screen name="Try" component={TryScreen} />
       </Stack.Navigator>

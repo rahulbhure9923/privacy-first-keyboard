@@ -41,7 +41,7 @@ internal class KeyFeedback(
   private fun showPopup(key: View, text: String) {
     val root = root ?: return
     hidePopup(popupKey)
-    val t = themeFor(context, store.settings.theme)
+    val t = themeFor(context, store.settings)
     val popup = TextView(context).apply {
       this.text = text
       setTextColor(t.activeText)

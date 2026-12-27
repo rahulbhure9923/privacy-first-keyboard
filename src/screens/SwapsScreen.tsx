@@ -13,7 +13,6 @@ import {
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -103,7 +102,7 @@ export function SwapsScreen({ navigation }: ScreenProps<'Swaps'>) {
 
   const fromBox = getBoxStyle(fromKey, true);
   const toBox = getBoxStyle(toKey, Boolean(fromKey));
-  const kbTray = keyboardThemes[keyboardTheme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <View style={styles.screen}>

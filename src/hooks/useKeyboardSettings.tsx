@@ -14,7 +14,11 @@ import {
   useColorScheme,
 } from 'react-native';
 import { createMMKV, deleteMMKV, existsMMKV } from 'react-native-mmkv';
-import type { KeyboardThemeName } from '../theme';
+import {
+  keyboardThemes,
+  type KeyboardTheme,
+  type KeyboardThemeChoice,
+} from '../theme';
 
 export type ShuffleMode = 'everyKey' | 'onOpen';
 export type KeyHeight = 'compact' | 'normal' | 'tall';
@@ -28,7 +32,8 @@ export const KEY_HEIGHT_DP: Record<KeyHeight, number> = {
 export const DEFAULT_KEY_ORDER = 'qwertyuiopasdfghjklzxcvbnm';
 
 export type KeyboardSettings = {
-  theme: KeyboardThemeName | 'system';
+  theme: KeyboardThemeChoice;
+  customTheme: KeyboardTheme | null;
   keyHeight: KeyHeight;
   shuffleEnabled: boolean;
   shuffleMode: ShuffleMode;
@@ -42,6 +47,7 @@ export type KeyboardSettings = {
 
 const DEFAULT_SETTINGS: KeyboardSettings = {
   theme: 'system',
+  customTheme: null,
   keyHeight: 'normal',
   shuffleEnabled: true,
   shuffleMode: 'everyKey',
@@ -88,6 +94,17 @@ function initStorage() {
 
 const storage = initStorage();
 
+function readCustomTheme(value: unknown): KeyboardTheme | null {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const saved = value as Record<string, unknown>;
+  const valid = Object.keys(keyboardThemes.classic).every(part =>
+    /^#[0-9A-F]{6}$/.test(String(saved[part])),
+  );
+  return valid ? (value as KeyboardTheme) : null;
+}
+
 function loadSettings(): KeyboardSettings {
   try {
     const raw = storage.getString(STORAGE_KEY);
@@ -101,9 +118,11 @@ function loadSettings(): KeyboardSettings {
     const p = parsed as Record<string, unknown>;
     return {
       theme:
-        typeof p.theme === 'string'
-          ? (p.theme as KeyboardSettings['theme'])
+        // A theme that no longer exists goes back to following the phone.
+        p.theme === 'custom' || String(p.theme) in keyboardThemes
+          ? (p.theme as KeyboardThemeChoice)
           : DEFAULT_SETTINGS.theme,
+      customTheme: readCustomTheme(p.customTheme),
       keyHeight:
         p.keyHeight === 'compact' ||
         p.keyHeight === 'normal' ||
@@ -189,8 +208,8 @@ export function shuffleLetters(prev: string, avoidChar?: string): string {
 
 type KeyboardSettingsContextValue = {
   settings: KeyboardSettings;
-  /** The theme on show, with 'system' already turned into light or dark. */
-  keyboardTheme: KeyboardThemeName;
+  /** The colors on show, with 'system' already turned into light or dark. */
+  keyboardTheme: KeyboardTheme;
   updateSettings: (patch: Partial<KeyboardSettings>) => void;
   setupCompleted: boolean;
   markSetupCompleted: () => void;
@@ -222,7 +241,11 @@ export function KeyboardSettingsProvider({
   const phoneIsDark = useColorScheme() === 'dark';
   const systemTheme = phoneIsDark ? 'night' : 'classic';
   const keyboardTheme =
-    settings.theme === 'system' ? systemTheme : settings.theme;
+    settings.theme === 'custom'
+      ? settings.customTheme ?? keyboardThemes.classic
+      : keyboardThemes[
+          settings.theme === 'system' ? systemTheme : settings.theme
+        ];
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 

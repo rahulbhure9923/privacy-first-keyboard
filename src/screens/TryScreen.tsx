@@ -14,7 +14,6 @@ import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -70,7 +69,7 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
         .map(ch => ({ ch, out: ch === ' ' ? '␣' : ch }))
     : log.slice(-8);
   const dots = '•'.repeat(Math.min(log.length, 20));
-  const kbTray = keyboardThemes[keyboardTheme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <View style={styles.screen}>

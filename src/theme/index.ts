@@ -196,7 +196,7 @@ export function getTheme(isDark: boolean): AppTheme {
 }
 
 /** The keyboard themes on the Themes page. */
-export type KeyboardTheme = {
+type KeyboardColors = {
   tray: string;
   key: string;
   text: string;
@@ -204,6 +204,19 @@ export type KeyboardTheme = {
   activeKey: string;
   activeText: string;
 };
+
+export type KeyboardTheme = KeyboardColors & {
+  /** Path of the background photo, only in the user's own theme. */
+  photo?: string;
+  /** Photo width divided by its height. */
+  photoRatio?: number;
+  /** Which part of the photo stays when it is cropped, from 0 to 1. */
+  photoPosition?: number;
+  /** How solid the keys are over a photo, from 0 to 1. */
+  keyOpacity?: number;
+};
+
+export type KeyboardColorName = keyof KeyboardColors;
 
 export const keyboardThemes = {
   classic: { tray: '#E3DACC', key: '#FFFFFF', text: '#241B14', specialKey: '#F1EAE0', activeKey: '#2A1E16', activeText: '#FFF8EE' },
@@ -214,10 +227,30 @@ export const keyboardThemes = {
   contrast: { tray: '#241B14', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#C27A26', activeText: '#17120E' },
   graphite: { tray: '#1E1F22', key: '#35373B', text: '#F1F2F4', specialKey: '#2A2C30', activeKey: '#A8C7FA', activeText: '#10213D' },
   black: { tray: '#000000', key: '#1C1C1C', text: '#FFFFFF', specialKey: '#101010', activeKey: '#FFFFFF', activeText: '#000000' },
-  snow: { tray: '#E8EAED', key: '#FFFFFF', text: '#1F2124', specialKey: '#D3D7DC', activeKey: '#2F5FD0', activeText: '#FFFFFF' },
-  ocean: { tray: '#0F1C2E', key: '#1D3049', text: '#EAF2FB', specialKey: '#16263B', activeKey: '#5CC8E0', activeText: '#08202A' },
-  forest: { tray: '#14211A', key: '#24382C', text: '#EAF4EC', specialKey: '#1B2C22', activeKey: '#8FCF9B', activeText: '#0E2013' },
-  lavender: { tray: '#E4DFF2', key: '#FFFFFF', text: '#2A2140', specialKey: '#F1EDF9', activeKey: '#5B3FA0', activeText: '#FFFFFF' },
 } as const satisfies Record<string, KeyboardTheme>;
 
 export type KeyboardThemeName = keyof typeof keyboardThemes;
+
+/** 'system' follows the phone, 'custom' is the user's own theme. */
+export type KeyboardThemeChoice = KeyboardThemeName | 'system' | 'custom';
+
+export function themeLabel(choice: KeyboardThemeChoice): string {
+  return choice === 'custom'
+    ? 'My theme'
+    : choice.charAt(0).toUpperCase() + choice.slice(1);
+}
+
+/** How bright a color looks, from 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The WCAG contrast score of two colors, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
+}

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -9,9 +9,11 @@ import {
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
+import { SecondaryButton } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { SwitchRow } from '../components/SwitchRow';
+import { ThemePhoto } from '../components/ThemePhoto';
 import { TryField } from '../components/TryField';
 import {
   DEFAULT_KEY_ORDER,
@@ -23,6 +25,7 @@ import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
   keyboardThemes,
+  themeLabel,
   useAppTheme,
   type AppTheme,
   type KeyboardTheme,
@@ -38,10 +41,6 @@ const THEME_LIST: { key: KeyboardThemeName; label: string }[] = [
   { key: 'contrast', label: 'Contrast' },
   { key: 'graphite', label: 'Graphite' },
   { key: 'black', label: 'Black' },
-  { key: 'snow', label: 'Snow' },
-  { key: 'ocean', label: 'Ocean' },
-  { key: 'forest', label: 'Forest' },
-  { key: 'lavender', label: 'Lavender' },
 ];
 
 const KEY_HEIGHTS: { key: KeyHeight; label: string }[] = [
@@ -55,13 +54,11 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
   const insets = useSafeAreaInsets();
   const { settings, keyboardTheme, updateSettings } = useKeyboardSettings();
   const realKeyboard = useRealKeyboard();
+  const [tileWidth, setTileWidth] = useState(0);
   const styles = useMemo(
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
   );
-
-  const currentName =
-    THEME_LIST.find(t => t.key === settings.theme)?.label ?? 'System';
 
   const renderKeys = (kt: KeyboardTheme) => (
     <>
@@ -112,8 +109,10 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
           maxFontSizeMultiplier={1.3}
           style={styles.intro}
         >
-          <Text style={styles.introBold}>{currentName} is on.</Text> Tap a
-          theme and your keyboard changes right away.
+          <Text style={styles.introBold}>{themeLabel(settings.theme)} is on.</Text>{' '}
+          {settings.theme === 'system'
+            ? 'It follows your phone’s light or dark mode.'
+            : 'Tap a theme and your keyboard changes right away.'}
         </Text>
 
         {realKeyboard ? <TryField /> : null}
@@ -128,7 +127,7 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
             accessibilityRole="radio"
             accessibilityState={{ checked: settings.theme === 'system' }}
             accessibilityLabel="System, follows your phone"
-            style={styles.systemItem}
+            style={styles.themeItem}
           >
             <View
               style={[
@@ -142,15 +141,19 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
                     key={kt.tray}
                     style={[styles.systemHalf, { backgroundColor: kt.tray }]}
                   >
-                    {renderKeys(kt)}
+                    <View style={[styles.miniKey, { backgroundColor: kt.key }]}>
+                      <Text
+                        maxFontSizeMultiplier={1.0}
+                        style={[styles.miniKeyText, { color: kt.text }]}
+                      >
+                        a
+                      </Text>
+                    </View>
                   </View>
                 ))}
               </View>
             </View>
-            {renderThemeLabel(
-              'System (follows your phone)',
-              settings.theme === 'system',
-            )}
+            {renderThemeLabel('System', settings.theme === 'system')}
           </Pressable>
           {THEME_LIST.map(item => {
             const kt = keyboardThemes[item.key];
@@ -185,7 +188,50 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
               </Pressable>
             );
           })}
+          {settings.customTheme ? (
+            <Pressable
+              onPress={() => updateSettings({ theme: 'custom' })}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: settings.theme === 'custom' }}
+              accessibilityLabel="My theme"
+              style={styles.myThemeItem}
+            >
+              <View
+                style={[
+                  styles.swatchOuter,
+                  settings.theme === 'custom' && styles.swatchOuterSelected,
+                ]}
+              >
+                <View
+                  onLayout={e => setTileWidth(e.nativeEvent.layout.width)}
+                  style={[
+                    styles.swatchBox,
+                    { backgroundColor: settings.customTheme.tray },
+                    settings.theme !== 'custom' &&
+                      styles.swatchUnselectedBorder,
+                  ]}
+                >
+                  <ThemePhoto
+                    theme={settings.customTheme}
+                    width={tileWidth}
+                    height={58}
+                  />
+                  {renderKeys(settings.customTheme)}
+                </View>
+              </View>
+              {renderThemeLabel('My theme', settings.theme === 'custom')}
+            </Pressable>
+          ) : null}
         </View>
+
+        <SecondaryButton
+          label={
+            settings.theme === 'custom'
+              ? 'Edit my theme'
+              : 'Create your own theme'
+          }
+          onPress={() => navigation.navigate('CreateTheme')}
+        />
 
         <View style={styles.section}>
           <Text
@@ -251,7 +297,7 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
         <View
           style={[
             styles.kbWrap,
-            { backgroundColor: keyboardThemes[keyboardTheme].tray },
+            { backgroundColor: keyboardTheme.tray },
           ]}
         >
           <KeyboardPreview
@@ -306,7 +352,7 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
       alignItems: 'stretch',
       gap: 6,
     },
-    systemItem: {
+    myThemeItem: {
       width: '100%',
       gap: 6,
     },
@@ -318,10 +364,8 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
     },
     systemHalf: {
       flex: 1,
-      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 5,
     },
     swatchOuter: {
       borderRadius: 14,
@@ -335,6 +379,7 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
     swatchBox: {
       height: 58,
       borderRadius: 11,
+      overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',

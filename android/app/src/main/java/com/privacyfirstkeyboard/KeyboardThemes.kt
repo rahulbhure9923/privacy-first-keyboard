@@ -3,6 +3,7 @@ package com.privacyfirstkeyboard
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import java.io.File
 
 internal data class ThemeColors(
   val tray: Int,
@@ -13,7 +14,11 @@ internal data class ThemeColors(
   val activeText: Int,
   val edge: Int,
   val dot: Int,
+  val photo: ThemePhoto? = null,
 )
+
+/** The shade over the photo helps the letters stand out. */
+internal data class ThemePhoto(val name: String, val position: Float, val shade: Int)
 
 private val classicTheme = ThemeColors(
   tray = Color.parseColor("#E3DACC"),
@@ -97,50 +102,50 @@ private val themes = mapOf(
     edge = Color.argb(191, 0, 0, 0),
     dot = Color.parseColor("#FFFFFF"),
   ),
-  "snow" to ThemeColors(
-    tray = Color.parseColor("#E8EAED"),
-    key = Color.parseColor("#FFFFFF"),
-    text = Color.parseColor("#1F2124"),
-    specialKey = Color.parseColor("#D3D7DC"),
-    activeKey = Color.parseColor("#2F5FD0"),
-    activeText = Color.parseColor("#FFFFFF"),
-    edge = Color.argb(107, 80, 85, 95),
-    dot = Color.parseColor("#2F5FD0"),
-  ),
-  "ocean" to ThemeColors(
-    tray = Color.parseColor("#0F1C2E"),
-    key = Color.parseColor("#1D3049"),
-    text = Color.parseColor("#EAF2FB"),
-    specialKey = Color.parseColor("#16263B"),
-    activeKey = Color.parseColor("#5CC8E0"),
-    activeText = Color.parseColor("#08202A"),
-    edge = Color.argb(191, 0, 0, 0),
-    dot = Color.parseColor("#5CC8E0"),
-  ),
-  "forest" to ThemeColors(
-    tray = Color.parseColor("#14211A"),
-    key = Color.parseColor("#24382C"),
-    text = Color.parseColor("#EAF4EC"),
-    specialKey = Color.parseColor("#1B2C22"),
-    activeKey = Color.parseColor("#8FCF9B"),
-    activeText = Color.parseColor("#0E2013"),
-    edge = Color.argb(191, 0, 0, 0),
-    dot = Color.parseColor("#8FCF9B"),
-  ),
-  "lavender" to ThemeColors(
-    tray = Color.parseColor("#E4DFF2"),
-    key = Color.parseColor("#FFFFFF"),
-    text = Color.parseColor("#2A2140"),
-    specialKey = Color.parseColor("#F1EDF9"),
-    activeKey = Color.parseColor("#5B3FA0"),
-    activeText = Color.parseColor("#FFFFFF"),
-    edge = Color.argb(107, 80, 85, 95),
-    dot = Color.parseColor("#5B3FA0"),
-  ),
 )
 
-internal fun themeFor(context: Context, name: String): ThemeColors {
+internal fun themeFor(context: Context, settings: KeyboardSettings): ThemeColors {
+  if (settings.theme == "custom") return customTheme(settings.customTheme) ?: classicTheme
   val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-  val shown = if (name == "system" && nightMode == Configuration.UI_MODE_NIGHT_YES) "night" else name
+  // A theme that no longer exists follows the phone, like "system".
+  val followsPhone = settings.theme != "classic" && settings.theme !in themes
+  val shown = if (followsPhone && nightMode == Configuration.UI_MODE_NIGHT_YES) "night" else settings.theme
   return themes[shown] ?: classicTheme
 }
+
+// Null when a saved color is missing or broken.
+private fun customTheme(colors: Map<String, String>): ThemeColors? = try {
+  val key = Color.parseColor(colors.getValue("key"))
+  val activeKey = Color.parseColor(colors.getValue("activeKey"))
+  val text = Color.parseColor(colors.getValue("text"))
+  val specialKey = Color.parseColor(colors.getValue("specialKey"))
+  val photo = colors["photo"]?.let {
+    ThemePhoto(
+      name = File(it).name,
+      position = colors["photoPosition"]?.toFloatOrNull() ?: 0.5f,
+      shade = if (Color.luminance(text) > 0.5f) Color.argb(64, 0, 0, 0) else Color.argb(64, 255, 255, 255),
+    )
+  }
+  val keyOpacity = if (photo == null) 1f else colors["keyOpacity"]?.toFloatOrNull() ?: 0.6f
+  ThemeColors(
+    tray = Color.parseColor(colors.getValue("tray")),
+    key = withOpacity(key, keyOpacity),
+    text = text,
+    specialKey = withOpacity(specialKey, keyOpacity),
+    activeKey = activeKey,
+    activeText = Color.parseColor(colors.getValue("activeText")),
+    edge = when {
+      // The edge lies under the whole key, so it would show through.
+      photo != null -> Color.TRANSPARENT
+      Color.luminance(key) < 0.2f -> Color.argb(191, 0, 0, 0)
+      else -> Color.argb(107, 80, 85, 95)
+    },
+    dot = activeKey,
+    photo = photo,
+  )
+} catch (_: Exception) {
+  null
+}
+
+private fun withOpacity(color: Int, opacity: Float): Int =
+  Color.argb((opacity * 255).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
