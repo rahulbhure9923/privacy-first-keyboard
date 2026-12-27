@@ -8,6 +8,7 @@ export type RootStackParamList = {
   Swaps: undefined;
   Shuffle: undefined;
   Themes: undefined;
+  KeyPress: undefined;
   Try: undefined;
 };
 

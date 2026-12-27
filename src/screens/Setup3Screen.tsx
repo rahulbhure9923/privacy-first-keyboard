@@ -1,16 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, SecondaryButton } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { StepProgress } from '../components/StepProgress';
+import { TryField } from '../components/TryField';
 import {
   DEFAULT_KEY_ORDER,
   shuffleLetters,
   useKeyboardSettings,
 } from '../hooks/useKeyboardSettings';
+import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import { keyboardThemes, useAppTheme, type AppTheme } from '../theme';
 
@@ -20,6 +27,7 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { settings, markSetupCompleted } = useKeyboardSettings();
+  const realKeyboard = useRealKeyboard();
   const styles = useMemo(
     () => makeStyles(theme, insets.top),
     [theme, insets.top],
@@ -48,8 +56,9 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
   const kbTray = keyboardThemes[settings.theme].tray;
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
@@ -95,22 +104,25 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
           Try it. Nothing you type here leaves your phone.
         </Text>
 
-        <View
-          accessibilityRole="text"
-          accessibilityLabel="Try typing"
-          style={styles.inputBox}
-        >
-          {displayText.length === 0 ? (
-            <Text maxFontSizeMultiplier={1.2} style={styles.placeholder}>
-              Type here
-            </Text>
-          ) : (
-            <Text maxFontSizeMultiplier={1.2} style={styles.typedText}>
-              {displayText}
-            </Text>
-          )}
-          <View style={styles.cursor} />
-        </View>
+        {realKeyboard ? <TryField /> : null}
+        {realKeyboard === false ? (
+          <View
+            accessibilityRole="text"
+            accessibilityLabel="Try typing"
+            style={styles.inputBox}
+          >
+            {displayText.length === 0 ? (
+              <Text maxFontSizeMultiplier={1.2} style={styles.placeholder}>
+                Type here
+              </Text>
+            ) : (
+              <Text maxFontSizeMultiplier={1.2} style={styles.typedText}>
+                {displayText}
+              </Text>
+            )}
+            <View style={styles.cursor} />
+          </View>
+        ) : null}
 
         <View style={styles.featuresRow}>
           <View style={styles.featureCol}>
@@ -186,23 +198,25 @@ export function Setup3Screen({ navigation }: ScreenProps<'Setup3'>) {
         </View>
       </ScrollView>
 
-      <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
-        <KeyboardPreview
-          order={shuffleOn ? order : DEFAULT_KEY_ORDER}
-          shuffleOn={shuffleOn}
-          swapsOn={swapsOn}
-          swaps={DEMO_SWAPS}
-          theme={settings.theme}
-          keyHeight={settings.keyHeight}
-          onKey={handleKey}
-          onToggleShuffle={() => {
-            setShuffleOn(prev => !prev);
-            setOrder(prev => shuffleLetters(prev));
-          }}
-          onToggleSwaps={() => setSwapsOn(prev => !prev)}
-        />
-      </View>
-    </View>
+      {realKeyboard === false ? (
+        <View style={{ backgroundColor: kbTray, paddingBottom: insets.bottom }}>
+          <KeyboardPreview
+            order={shuffleOn ? order : DEFAULT_KEY_ORDER}
+            shuffleOn={shuffleOn}
+            swapsOn={swapsOn}
+            swaps={DEMO_SWAPS}
+            theme={settings.theme}
+            keyHeight={settings.keyHeight}
+            onKey={handleKey}
+            onToggleShuffle={() => {
+              setShuffleOn(prev => !prev);
+              setOrder(prev => shuffleLetters(prev));
+            }}
+            onToggleSwaps={() => setSwapsOn(prev => !prev)}
+          />
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
   );
 }
 
