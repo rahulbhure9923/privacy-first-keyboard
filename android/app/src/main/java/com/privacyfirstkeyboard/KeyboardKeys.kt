@@ -1,9 +1,11 @@
 package com.privacyfirstkeyboard
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -142,6 +144,22 @@ internal class KeyboardKeys(
       update()
       store.save { copy(swapsEnabled = state.swapsOn) }
     }
+
+  fun buildThemesButton(t: ThemeColors): View =
+    buildTopToggle(R.drawable.ic_key_theme, "Themes", false, t, {}) { openApp("themes") }
+
+  fun buildSettingsButton(t: ThemeColors): View =
+    buildTopToggle(R.drawable.ic_key_settings, "Settings", false, t, {}) { openApp("menu") }
+
+  // App.tsx turns the link into a screen.
+  private fun openApp(screen: String) {
+    val link = Uri.parse("privacykeyboard://$screen")
+    context.requestHideSelf(0)
+    context.startActivity(
+      Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+  }
 
   fun buildCharKey(
     index: Int,

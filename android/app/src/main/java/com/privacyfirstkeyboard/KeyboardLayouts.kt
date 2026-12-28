@@ -1,9 +1,11 @@
 package com.privacyfirstkeyboard
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 
 /** Places the keys: letters and symbols, the number box pad and the user's number pad. */
@@ -34,12 +36,17 @@ internal class KeyboardLayouts(
       state.padKeys,
       state.userPad,
       showsNumberRow(),
+      showsAppButtons(),
     )
 
   // In landscape a fifth row would cover most of the screen.
   private fun showsNumberRow(): Boolean =
     store.settings.numberRow && !state.isPad() &&
       context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
+  // The app can't open over the lock screen.
+  private fun showsAppButtons(): Boolean =
+    !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   fun bottomPad(): Int = dp(12f) - context.gapBelow() + navBottomInset
 
@@ -85,7 +92,7 @@ internal class KeyboardLayouts(
     drawBackground(root, t)
     root.setPadding(0, dp(5f), 0, bottomPad())
 
-    // Top bar: Shuffle & Swaps toggles
+    // Top bar: Shuffle & Swaps toggles, then Themes & Settings on the right
     val topBar = LinearLayout(context).apply {
       orientation = LinearLayout.HORIZONTAL
       layoutParams = LinearLayout.LayoutParams(
@@ -98,6 +105,15 @@ internal class KeyboardLayouts(
     if (!state.isPad()) {
       topBar.addView(
         keys.buildSwapsToggle(t).apply {
+          (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
+        },
+      )
+    }
+    if (showsAppButtons()) {
+      topBar.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+      topBar.addView(keys.buildThemesButton(t))
+      topBar.addView(
+        keys.buildSettingsButton(t).apply {
           (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
         },
       )
