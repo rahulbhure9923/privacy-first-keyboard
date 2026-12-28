@@ -212,8 +212,10 @@ export type KeyboardTheme = KeyboardColors & {
   photoRatio?: number;
   /** Which part of the photo stays when it is cropped, from 0 to 1. */
   photoPosition?: number;
-  /** How solid the keys are over a photo, from 0 to 1. */
+  /** How solid the keys are over a photo or on glass, from 0 to 1. */
   keyOpacity?: number;
+  /** Glass keys over a soft blend of the colors, or over a blurred photo. */
+  glass?: boolean;
 };
 
 export type KeyboardColorName = keyof KeyboardColors;
@@ -227,6 +229,7 @@ export const keyboardThemes = {
   contrast: { tray: '#241B14', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#C27A26', activeText: '#17120E' },
   graphite: { tray: '#1E1F22', key: '#35373B', text: '#F1F2F4', specialKey: '#2A2C30', activeKey: '#A8C7FA', activeText: '#10213D' },
   black: { tray: '#000000', key: '#1C1C1C', text: '#FFFFFF', specialKey: '#101010', activeKey: '#FFFFFF', activeText: '#000000' },
+  glass: { tray: '#A9C4F5', key: '#FFFFFF', text: '#14192B', specialKey: '#DCE6FA', activeKey: '#5B3FA0', activeText: '#FFFFFF', glass: true, keyOpacity: 0.45 },
 } as const satisfies Record<string, KeyboardTheme>;
 
 export type KeyboardThemeName = keyof typeof keyboardThemes;
@@ -247,6 +250,27 @@ export function luminance(hex: string): number {
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Lays a see-through color over another one. */
+export function mix(over: string, under: string, opacity: number): string {
+  const parts = [1, 3, 5].map(i => {
+    const [a, b] = [over, under].map(hex => parseInt(hex.slice(i, i + 2), 16));
+    return Math.round(a * opacity + b * (1 - opacity))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${parts.join('')}`;
+}
+
+/** How strong the highlight color glows behind glass keys. */
+export const GLASS_GLOW = 0.45;
+
+/** The bright line around a glass key. */
+export function glassRim(text: string): string {
+  return luminance(text) > 0.5
+    ? 'rgba(255,255,255,0.25)'
+    : 'rgba(255,255,255,0.6)';
 }
 
 /** The WCAG contrast score of two colors, from 1 to 21. */

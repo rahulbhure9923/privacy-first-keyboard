@@ -18,7 +18,7 @@ internal class KeyboardLayouts(
   var renderedWidth = 0
     private set
   private var renderedLayout: Any? = null
-  private var photoName: String? = null
+  private var loadedPhoto: Pair<String, Boolean>? = null
   private var photoBitmap: Bitmap? = null
 
   private fun dp(value: Float): Int = context.dp(value)
@@ -50,13 +50,16 @@ internal class KeyboardLayouts(
   }
 
   private fun drawBackground(root: LinearLayout, t: ThemeColors) {
-    if (t.photo?.name != photoName) {
-      photoName = t.photo?.name
-      photoBitmap = photoName?.let { ThemePhotos.load(context, it) }
+    val photo = t.photo?.let { it.name to it.blurred }
+    if (photo != loadedPhoto) {
+      loadedPhoto = photo
+      photoBitmap = photo?.let { (name, blurred) -> ThemePhotos.load(context, name, blurred) }
     }
     val bitmap = photoBitmap
     if (t.photo != null && bitmap != null) {
       root.background = PhotoBackground(bitmap, t.photo.position, t.photo.shade)
+    } else if (t.glass) {
+      root.background = GlassBackground(t.tray, t.activeKey, t.key)
     } else {
       root.setBackgroundColor(t.tray)
     }

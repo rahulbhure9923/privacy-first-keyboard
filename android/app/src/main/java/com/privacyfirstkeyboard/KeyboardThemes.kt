@@ -15,10 +15,13 @@ internal data class ThemeColors(
   val edge: Int,
   val dot: Int,
   val photo: ThemePhoto? = null,
+  val glass: Boolean = false,
+  // The thin bright line around a glass key.
+  val rim: Int = Color.TRANSPARENT,
 )
 
 /** The shade over the photo helps the letters stand out. */
-internal data class ThemePhoto(val name: String, val position: Float, val shade: Int)
+internal data class ThemePhoto(val name: String, val position: Float, val shade: Int, val blurred: Boolean)
 
 private val classicTheme = ThemeColors(
   tray = Color.parseColor("#E3DACC"),
@@ -102,6 +105,18 @@ private val themes = mapOf(
     edge = Color.argb(191, 0, 0, 0),
     dot = Color.parseColor("#FFFFFF"),
   ),
+  "glass" to ThemeColors(
+    tray = Color.parseColor("#A9C4F5"),
+    key = Color.parseColor("#73FFFFFF"),
+    text = Color.parseColor("#14192B"),
+    specialKey = Color.parseColor("#73DCE6FA"),
+    activeKey = Color.parseColor("#5B3FA0"),
+    activeText = Color.parseColor("#FFFFFF"),
+    edge = Color.TRANSPARENT,
+    dot = Color.parseColor("#5B3FA0"),
+    glass = true,
+    rim = Color.argb(153, 255, 255, 255),
+  ),
 )
 
 internal fun themeFor(context: Context, settings: KeyboardSettings): ThemeColors {
@@ -119,14 +134,17 @@ private fun customTheme(colors: Map<String, String>): ThemeColors? = try {
   val activeKey = Color.parseColor(colors.getValue("activeKey"))
   val text = Color.parseColor(colors.getValue("text"))
   val specialKey = Color.parseColor(colors.getValue("specialKey"))
+  val glass = colors["glass"] == "true"
+  val lightText = Color.luminance(text) > 0.5f
   val photo = colors["photo"]?.let {
     ThemePhoto(
       name = File(it).name,
       position = colors["photoPosition"]?.toFloatOrNull() ?: 0.5f,
-      shade = if (Color.luminance(text) > 0.5f) Color.argb(64, 0, 0, 0) else Color.argb(64, 255, 255, 255),
+      shade = if (lightText) Color.argb(64, 0, 0, 0) else Color.argb(64, 255, 255, 255),
+      blurred = glass,
     )
   }
-  val keyOpacity = if (photo == null) 1f else colors["keyOpacity"]?.toFloatOrNull() ?: 0.6f
+  val keyOpacity = if (photo == null && !glass) 1f else colors["keyOpacity"]?.toFloatOrNull() ?: 0.6f
   ThemeColors(
     tray = Color.parseColor(colors.getValue("tray")),
     key = withOpacity(key, keyOpacity),
@@ -136,12 +154,14 @@ private fun customTheme(colors: Map<String, String>): ThemeColors? = try {
     activeText = Color.parseColor(colors.getValue("activeText")),
     edge = when {
       // The edge lies under the whole key, so it would show through.
-      photo != null -> Color.TRANSPARENT
+      photo != null || glass -> Color.TRANSPARENT
       Color.luminance(key) < 0.2f -> Color.argb(191, 0, 0, 0)
       else -> Color.argb(107, 80, 85, 95)
     },
     dot = activeKey,
     photo = photo,
+    glass = glass,
+    rim = if (glass) Color.argb(if (lightText) 64 else 153, 255, 255, 255) else Color.TRANSPARENT,
   )
 } catch (_: Exception) {
   null

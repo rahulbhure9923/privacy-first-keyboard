@@ -15,6 +15,7 @@ type KeyCapProps = {
   backgroundOpacity?: KeyOpacity;
   textColor: string;
   edgeColor?: string;
+  rimColor?: string;
   fontSize?: number;
   dotColor?: string;
   swapTarget?: string;
@@ -27,23 +28,36 @@ type KeyBackgroundProps = {
   color: string;
   opacity: KeyOpacity;
   radius?: number;
+  rimColor?: string;
 };
 
 export function KeyBackground({
   color,
   opacity,
   radius = 7,
+  rimColor,
 }: KeyBackgroundProps) {
   return (
-    <Animated.View
-      // A new view, or it would keep the last opacity the slider gave it.
-      key={typeof opacity === 'number' ? 'still' : 'live'}
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        { backgroundColor: color, opacity, borderRadius: radius },
-      ]}
-    />
+    <>
+      <Animated.View
+        // A new view, or it would keep the last opacity the slider gave it.
+        key={typeof opacity === 'number' ? 'still' : 'live'}
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: color, opacity, borderRadius: radius },
+        ]}
+      />
+      {rimColor ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.rim,
+            { borderColor: rimColor, borderRadius: radius },
+          ]}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -56,6 +70,7 @@ export function KeyCap({
   backgroundOpacity = 1,
   textColor,
   edgeColor = 'rgba(107,95,85,0.42)',
+  rimColor,
   fontSize = 21,
   dotColor,
   swapTarget,
@@ -83,7 +98,11 @@ export function KeyCap({
             },
           ]}
         >
-          <KeyBackground color={backgroundColor} opacity={backgroundOpacity} />
+          <KeyBackground
+            color={backgroundColor}
+            opacity={backgroundOpacity}
+            rimColor={rimColor}
+          />
           {children ?? (
             <Text
               maxFontSizeMultiplier={1.1}
@@ -129,6 +148,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  rim: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 1,
   },
   label: {
     fontFamily: FontFamily.medium,

@@ -161,6 +161,7 @@ internal class KeyboardKeys(
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = if (state.isPad()) 24f else 21f,
       rightMargin = rightMargin,
       dotColor = t.dot,
@@ -238,6 +239,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 19f,
       rightMargin = rightMargin,
       pressOnDown = true,
@@ -261,6 +263,7 @@ internal class KeyboardKeys(
       bgColor = if (state.shift) t.activeKey else t.specialKey,
       textColor = if (state.shift) t.activeText else t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_shift,
@@ -308,6 +311,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
       onCreated = { _, tv, _ -> symLabelView = tv },
@@ -326,6 +330,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 16f,
       rightMargin = rightMargin,
       iconRes = R.drawable.ic_key_globe,
@@ -360,6 +365,7 @@ internal class KeyboardKeys(
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
       weight = 1f,
@@ -387,6 +393,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = rightMargin,
       contentDesc = contentDesc,
@@ -403,6 +410,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 19f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_backspace,
@@ -421,6 +429,7 @@ internal class KeyboardKeys(
       bgColor = t.activeKey,
       textColor = t.activeText,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_enter,
@@ -455,6 +464,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
     ) {
@@ -475,6 +485,7 @@ internal class KeyboardKeys(
     val bg = GradientDrawable().apply {
       setColor(if (active) t.activeKey else t.specialKey)
       cornerRadius = dp(9f).toFloat()
+      setStroke(dp(1f), t.rim)
     }
     val btn = FrameLayout(context).apply {
       background = bg

@@ -14,6 +14,7 @@ import {
 } from '../hooks/useKeyboardSettings';
 import {
   FontFamily,
+  glassRim,
   keyboardThemes,
   luminance,
   useAppTheme,
@@ -96,7 +97,8 @@ export function KeyboardPreview({
   const step = h + ROW_GAP;
   const totalHeight = 56 + 4 * h + 3 * ROW_GAP + 12;
   const keyW = (width - 2 * SIDE_PAD - 9 * KEY_GAP) / 10;
-  const keyOpacity = theme.photo
+  const isSeeThrough = theme.photo || theme.glass;
+  const keyOpacity = isSeeThrough
     ? liveKeyOpacity ?? theme.keyOpacity ?? 0.6
     : 1;
   const t = theme;
@@ -107,7 +109,8 @@ export function KeyboardPreview({
         ? 'rgba(36,27,20,0.45)'
         : 'rgba(107,95,85,0.42)';
   // The edge lies under the whole key, so it would show through.
-  const edgeColor = theme.photo ? 'transparent' : solidEdge;
+  const edgeColor = isSeeThrough ? 'transparent' : solidEdge;
+  const rimColor = theme.glass ? glassRim(theme.text) : undefined;
 
   const positions = useRef<Record<string, Animated.ValueXY>>({});
   if (Object.keys(positions.current).length === 0) {
@@ -197,6 +200,7 @@ export function KeyboardPreview({
             color={shuffleOn ? t.activeKey : t.specialKey}
             opacity={shuffleOn ? 1 : keyOpacity}
             radius={9}
+            rimColor={rimColor}
           />
           <Icon
             name="shuffle"
@@ -222,6 +226,7 @@ export function KeyboardPreview({
             color={swapsOn ? t.activeKey : t.specialKey}
             opacity={swapsOn ? 1 : keyOpacity}
             radius={9}
+            rimColor={rimColor}
           />
           <Icon
             name="swap"
@@ -257,6 +262,7 @@ export function KeyboardPreview({
                     backgroundOpacity={keyOpacity}
                     textColor={t.text}
                     edgeColor={edgeColor}
+                    rimColor={rimColor}
                     accessibilityLabel={ch}
                     onPress={() => handlePressChar(ch)}
                   />
@@ -287,6 +293,7 @@ export function KeyboardPreview({
                     backgroundOpacity={isHot ? 1 : keyOpacity}
                     textColor={isHot ? t.activeText : t.text}
                     edgeColor={edgeColor}
+                    rimColor={rimColor}
                     dotColor={
                       swapTo && !showSwapLetters
                         ? appTheme.colors.tertiary
@@ -318,6 +325,7 @@ export function KeyboardPreview({
             backgroundOpacity={shift ? 1 : keyOpacity}
             textColor={shift ? t.activeText : t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             accessibilityLabel="Shift"
             onPress={() => setShift(s => !s)}
           >
@@ -343,6 +351,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             accessibilityLabel="Backspace"
             onPress={() => onKey('back', 'back')}
           >
@@ -369,6 +378,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             fontSize={15}
             accessibilityLabel="Switch between letters and numbers"
             onPress={() => {
@@ -392,6 +402,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             fontSize={20}
             accessibilityLabel="Comma"
             onPress={() => onKey(',', ',')}
@@ -411,6 +422,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             accessibilityLabel="Switch keyboard"
             onPress={() => {}}
           >
@@ -432,6 +444,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             fontSize={15}
             accessibilityLabel="Space"
             onPress={() => onKey(' ', ' ')}
@@ -452,6 +465,7 @@ export function KeyboardPreview({
             backgroundOpacity={keyOpacity}
             textColor={t.text}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             fontSize={20}
             accessibilityLabel="Period"
             onPress={() => onKey('.', '.')}
@@ -470,6 +484,7 @@ export function KeyboardPreview({
             backgroundColor={t.activeKey}
             textColor={t.activeText}
             edgeColor={edgeColor}
+            rimColor={rimColor}
             accessibilityLabel="Enter"
             onPress={() => onKey('enter', 'enter')}
           >

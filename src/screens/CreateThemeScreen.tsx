@@ -19,10 +19,14 @@ import { PrimaryButton } from '../components/Buttons';
 import { ColorPicker, DragArea } from '../components/ColorPicker';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
+import { SwitchRow } from '../components/SwitchRow';
 import { useKeyboardSettings } from '../hooks/useKeyboardSettings';
 import type { ScreenProps } from '../navigation/types';
 import {
   contrast,
+  GLASS_GLOW,
+  mix,
+  keyboardThemes,
   themeLabel,
   useAppTheme,
   type AppTheme,
@@ -161,8 +165,20 @@ export function CreateThemeScreen({ navigation }: ScreenProps<'CreateTheme'>) {
   const [saved, setSaved] = useState(false);
   const [editing, setEditing] = useState<(typeof PARTS)[number] | null>(null);
 
-  const letterKeysBad = contrast(colors.text, colors.key) < EASY_TO_READ;
-  const sideKeysBad = contrast(colors.text, colors.specialKey) < EASY_TO_READ;
+  const opacity = colors.keyOpacity ?? 0.6;
+  // On glass the letters lie on a blend of the key and the colors behind it.
+  const isHardToRead = (key: string) => {
+    const { text, tray, activeKey } = colors;
+    const behind =
+      colors.glass && !colors.photo
+        ? [tray, mix(activeKey, tray, GLASS_GLOW)].map(c =>
+            mix(key, c, opacity),
+          )
+        : [key];
+    return behind.some(color => contrast(text, color) < EASY_TO_READ);
+  };
+  const letterKeysBad = isHardToRead(colors.key);
+  const sideKeysBad = isHardToRead(colors.specialKey);
   let badKeys = '';
   if (letterKeysBad && sideKeysBad) {
     badKeys = 'Letter keys and Side keys';
@@ -189,7 +205,6 @@ export function CreateThemeScreen({ navigation }: ScreenProps<'CreateTheme'>) {
       return next;
     });
 
-  const opacity = colors.keyOpacity ?? 0.6;
   const position = colors.photoPosition ?? 0.5;
   const seeThrough = (1 - opacity) / (1 - MIN_KEY_OPACITY);
   const [livePosition] = useState(
@@ -233,11 +248,18 @@ export function CreateThemeScreen({ navigation }: ScreenProps<'CreateTheme'>) {
               photo: undefined,
               photoRatio: undefined,
               photoPosition: undefined,
-              keyOpacity: undefined,
+              keyOpacity: prev.glass ? prev.keyOpacity : undefined,
             })),
         },
       ],
     );
+
+  const toggleGlass = () =>
+    setColors(prev => ({
+      ...prev,
+      glass: !prev.glass,
+      keyOpacity: prev.keyOpacity ?? keyboardThemes.glass.keyOpacity,
+    }));
 
   usePreventRemove(colors !== startColors && !saved, ({ data }) => {
     Alert.alert('Discard your changes?', 'Your theme is not saved yet.', [
@@ -429,22 +451,40 @@ export function CreateThemeScreen({ navigation }: ScreenProps<'CreateTheme'>) {
             </View>
           ) : null}
 
-          {colors.photo ? (
+          <SwitchRow
+            label="Glass keys"
+            subtitle={
+              colors.photo
+                ? 'See-through keys over your blurred photo'
+                : 'See-through keys over your colors'
+            }
+            checked={!!colors.glass}
+            onToggle={toggleGlass}
+          />
+
+          {colors.photo || colors.glass ? (
             <View style={styles.sliders}>
-              <PhotoSlider
-                label="Photo position"
-                value={position}
-                live={livePosition}
-                styles={styles}
-                onDone={photoPosition =>
-                  setColors(prev => ({ ...prev, photoPosition }))
-                }
-              />
+              {colors.photo ? (
+                <PhotoSlider
+                  label="Photo position"
+                  value={position}
+                  live={livePosition}
+                  styles={styles}
+                  onDone={photoPosition =>
+                    setColors(prev => ({ ...prev, photoPosition }))
+                  }
+                />
+              ) : null}
               <PhotoSlider
                 label="See-through keys"
                 value={seeThrough}
                 live={liveSeeThrough}
-                warningAbove={(1 - CLEAR_KEYS) / (1 - MIN_KEY_OPACITY)}
+                warningAbove={
+                  // Without a photo, the colors themselves are checked.
+                  colors.photo
+                    ? (1 - CLEAR_KEYS) / (1 - MIN_KEY_OPACITY)
+                    : undefined
+                }
                 styles={styles}
                 onDone={amount =>
                   setColors(prev => ({
@@ -547,7 +587,7 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
     // Clear of the screen edges, where a drag would start Android's back gesture.
     sliders: {
       paddingHorizontal: 24,
-      paddingTop: 6,
+      paddingTop: 14,
       gap: 6,
     },
     sliderHeader: {
