@@ -1,5 +1,6 @@
 package com.privacyfirstkeyboard
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -8,7 +9,10 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -22,6 +26,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONObject
 
 class KeyboardSystemModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -35,6 +40,7 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     private const val KEYSTORE_ALIAS = "privacy_keyboard_key"
     private const val GCM_IV_SIZE = 12
     private const val GCM_TAG_BITS = 128
+    private const val PICK_PHOTO_REQUEST = 7301
 
     // Tells the app when the keyboard's own buttons change a setting.
     internal var onKeyboardSave: ((String) -> Unit)? = null
@@ -95,10 +101,40 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  private var photoPromise: Promise? = null
+  private val photoListener = object : BaseActivityEventListener() {
+    override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+      if (requestCode != PICK_PHOTO_REQUEST) return
+      val promise = photoPromise ?: return
+      photoPromise = null
+      val uri = data?.data ?: data?.clipData?.getItemAt(0)?.uri
+      if (resultCode != Activity.RESULT_OK || uri == null) {
+        promise.resolve(null)
+        return
+      }
+      Thread {
+        try {
+          val (file, ratio) = ThemePhotos.save(reactApplicationContext, uri)
+          promise.resolve(
+            Arguments.createMap().apply {
+              putString("photo", file.path)
+              putDouble("photoRatio", ratio.toDouble())
+            },
+          )
+        } catch (e: Exception) {
+          promise.reject("PHOTO_ERROR", e.message, e)
+        } catch (e: OutOfMemoryError) {
+          promise.reject("PHOTO_ERROR", "The photo is too large", e)
+        }
+      }.start()
+    }
+  }
+
   override fun getName(): String = "KeyboardSystem"
 
   override fun initialize() {
     super.initialize()
+    reactApplicationContext.addActivityEventListener(photoListener)
     onKeyboardSave = { json ->
       if (reactApplicationContext.hasActiveReactInstance()) {
         reactApplicationContext.emitDeviceEvent("keyboardSettingsSaved", json)
@@ -108,6 +144,7 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
 
   override fun invalidate() {
     onKeyboardSave = null
+    reactApplicationContext.removeActivityEventListener(photoListener)
     super.invalidate()
   }
 
@@ -129,6 +166,22 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
       val imm =
         reactApplicationContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
       imm?.showInputMethodPicker()
+    }
+  }
+
+  // Android's photo picker shares only the photo the user taps, so no permission is needed.
+  @ReactMethod
+  fun pickPhoto(promise: Promise) {
+    val activity = reactApplicationContext.currentActivity
+      ?: return promise.reject("PHOTO_ERROR", "The app is not open")
+    photoPromise?.resolve(null)
+    photoPromise = promise
+    try {
+      val intent = PickVisualMedia().createIntent(activity, PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+      activity.startActivityForResult(intent, PICK_PHOTO_REQUEST)
+    } catch (e: ActivityNotFoundException) {
+      photoPromise = null
+      promise.reject("PHOTO_ERROR", e.message, e)
     }
   }
 
@@ -170,6 +223,8 @@ class KeyboardSystemModule(reactContext: ReactApplicationContext) :
         .putString(SETTINGS_KEY, encrypt(json))
         .apply()
       onAppSave?.invoke()
+      val photo = JSONObject(json).optJSONObject("customTheme")?.optString("photo").orEmpty()
+      ThemePhotos.deleteAllExcept(reactApplicationContext, File(photo).name)
     } catch (_: Exception) {
       // Avoid crashing the bridge thread on transient keystore errors
     }

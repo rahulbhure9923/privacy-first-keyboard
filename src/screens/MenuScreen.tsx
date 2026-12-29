@@ -17,16 +17,12 @@ import {
   type ShuffleMode,
 } from '../hooks/useKeyboardSettings';
 import type { ScreenProps } from '../navigation/types';
-import { FontFamily, useAppTheme, type AppTheme } from '../theme';
+import { FontFamily, themeLabel, useAppTheme, type AppTheme } from '../theme';
 
 const SHUFFLE_LABELS: Record<ShuffleMode, string> = {
   everyKey: 'Every key',
   onOpen: 'On open',
 };
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
   const theme = useAppTheme();
@@ -141,14 +137,14 @@ export function MenuScreen({ navigation }: ScreenProps<'Menu'>) {
             icon="theme"
             title="Themes"
             subtitle="Colors and key size"
-            value={capitalize(settings.theme)}
+            value={themeLabel(settings.theme)}
             onPress={() => navigation.navigate('Themes')}
           />
           <MenuRow
             icon="keyPress"
-            title="Key press"
-            subtitle="Vibration, popup and sound"
-            onPress={() => navigation.navigate('KeyPress')}
+            title="Preferences"
+            subtitle="Key press and shortcuts"
+            onPress={() => navigation.navigate('Preferences')}
           />
           <MenuRow
             icon="guide"

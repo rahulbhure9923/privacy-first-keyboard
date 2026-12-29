@@ -9,6 +9,7 @@ import {
   CornerDownLeft,
   Delete,
   Globe,
+  Image,
   Keyboard,
   ListChecks,
   Lock,
@@ -35,6 +36,7 @@ const icons = {
   shift: ArrowBigUp,
   backspace: Delete,
   globe: Globe,
+  photo: Image,
   enter: CornerDownLeft,
 } as const;
 

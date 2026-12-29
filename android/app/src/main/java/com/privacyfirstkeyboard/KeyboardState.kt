@@ -12,6 +12,8 @@ internal class KeyboardState(private val shuffler: KeyShuffler) {
   var manualShift = false
   var sym = false
   var symPage2 = false
+  // The number row above the letters is on screen.
+  var numberRowShown = false
   // Set for number boxes, which get a number pad: the three extra keys it shows.
   var padKeys: String? = null
   // The number pad the user opens from the 123 page.
@@ -23,7 +25,10 @@ internal class KeyboardState(private val shuffler: KeyShuffler) {
 
   fun currentChars(): String = when {
     isPad() -> if (shuffleOn) shuffler.digits else DEFAULT_DIGITS
-    sym -> if (symPage2) MORE_SYMBOLS else SYMBOLS
+    sym && symPage2 -> MORE_SYMBOLS
+    // The number row already has 1 to 0, so show more symbols in their place.
+    sym && numberRowShown -> MORE_SYMBOLS.take(10) + SYMBOLS.drop(10)
+    sym -> SYMBOLS
     else -> if (shuffleOn) shuffler.order else DEFAULT_ORDER
   }
 

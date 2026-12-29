@@ -1,8 +1,11 @@
 package com.privacyfirstkeyboard
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 
 /** Places the keys: letters and symbols, the number box pad and the user's number pad. */
@@ -17,6 +20,8 @@ internal class KeyboardLayouts(
   var renderedWidth = 0
     private set
   private var renderedLayout: Any? = null
+  private var loadedPhoto: Pair<String, Boolean>? = null
+  private var photoBitmap: Bitmap? = null
 
   private fun dp(value: Float): Int = context.dp(value)
 
@@ -25,12 +30,23 @@ internal class KeyboardLayouts(
   }
 
   private fun currentLayout(): Any =
-    listOf(store.settings.theme, store.settings.keyHeight, state.padKeys, state.userPad, showsNumberRow())
+    listOf(
+      themeFor(context, store.settings),
+      store.settings.keyHeight,
+      state.padKeys,
+      state.userPad,
+      showsNumberRow(),
+      showsAppButtons(),
+    )
 
   // In landscape a fifth row would cover most of the screen.
   private fun showsNumberRow(): Boolean =
     store.settings.numberRow && !state.isPad() &&
       context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
+  // The app can't open over the lock screen.
+  private fun showsAppButtons(): Boolean =
+    !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   fun bottomPad(): Int = dp(12f) - context.gapBelow() + navBottomInset
 
@@ -40,13 +56,30 @@ internal class KeyboardLayouts(
     else -> dp(46f)
   }
 
+  private fun drawBackground(root: LinearLayout, t: ThemeColors) {
+    val photo = t.photo?.let { it.name to it.blurred }
+    if (photo != loadedPhoto) {
+      loadedPhoto = photo
+      photoBitmap = photo?.let { (name, blurred) -> ThemePhotos.load(context, name, blurred) }
+    }
+    val bitmap = photoBitmap
+    if (t.photo != null && bitmap != null) {
+      root.background = PhotoBackground(bitmap, t.photo.position, t.photo.shade)
+    } else if (t.glass) {
+      root.background = GlassBackground(t.tray, t.activeKey, t.key)
+    } else {
+      root.setBackgroundColor(t.tray)
+    }
+  }
+
   fun render() {
     val root = root ?: return
     root.removeAllViews()
     keys.clear()
     renderedLayout = currentLayout()
+    state.numberRowShown = showsNumberRow()
 
-    val t = themeFor(store.settings.theme)
+    val t = themeFor(context, store.settings)
     val h = keyHeightPx()
     val sidePad = dp(5f)
     val keyGap = dp(5.5f)
@@ -56,10 +89,10 @@ internal class KeyboardLayouts(
     val specialW = dp(52f)
     val row3KeyW = ((screenW - 2 * sidePad - 2 * specialW - 6 * keyGap) / 7).coerceIn(dp(24f), keyW)
 
-    root.setBackgroundColor(t.tray)
+    drawBackground(root, t)
     root.setPadding(0, dp(5f), 0, bottomPad())
 
-    // Top bar: Shuffle & Swaps toggles
+    // Top bar: Shuffle & Swaps toggles, then Themes & Settings on the right
     val topBar = LinearLayout(context).apply {
       orientation = LinearLayout.HORIZONTAL
       layoutParams = LinearLayout.LayoutParams(
@@ -72,6 +105,15 @@ internal class KeyboardLayouts(
     if (!state.isPad()) {
       topBar.addView(
         keys.buildSwapsToggle(t).apply {
+          (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
+        },
+      )
+    }
+    if (showsAppButtons()) {
+      topBar.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+      topBar.addView(keys.buildThemesButton(t))
+      topBar.addView(
+        keys.buildSettingsButton(t).apply {
           (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6f)
         },
       )

@@ -38,6 +38,7 @@ internal class KeyView(
     bgColor: Int,
     textColor: Int,
     edgeColor: Int,
+    rimColor: Int,
     fontSizeSp: Float,
     rightMargin: Int,
     weight: Float = 0f,
@@ -80,6 +81,7 @@ internal class KeyView(
     val keyBg = GradientDrawable().apply {
       setColor(bgColor)
       cornerRadius = radius
+      setStroke(dp(1f), rimColor)
     }
     val key = FrameLayout(context).apply {
       background = keyBg

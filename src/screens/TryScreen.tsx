@@ -14,7 +14,6 @@ import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -29,7 +28,7 @@ const DEMO_SWAPS: Record<string, string> = { r: 'a', t: 'm', e: 'k' };
 export function TryScreen({ navigation }: ScreenProps<'Try'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { settings } = useKeyboardSettings();
+  const { settings, keyboardTheme } = useKeyboardSettings();
   const styles = useMemo(
     () => makeStyles(theme, insets.top),
     [theme, insets.top],
@@ -70,7 +69,7 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
         .map(ch => ({ ch, out: ch === ' ' ? '␣' : ch }))
     : log.slice(-8);
   const dots = '•'.repeat(Math.min(log.length, 20));
-  const kbTray = keyboardThemes[settings.theme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <View style={styles.screen}>
@@ -265,7 +264,7 @@ export function TryScreen({ navigation }: ScreenProps<'Try'>) {
             shuffleOn={shuffleOn}
             swapsOn={remapsOn}
             swaps={activeSwaps}
-            theme={settings.theme}
+            theme={keyboardTheme}
             keyHeight={settings.keyHeight}
             onKey={handleKey}
             onToggleShuffle={() => {

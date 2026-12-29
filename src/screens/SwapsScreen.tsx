@@ -13,7 +13,6 @@ import {
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -21,7 +20,7 @@ import {
 export function SwapsScreen({ navigation }: ScreenProps<'Swaps'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { settings, updateSettings } = useKeyboardSettings();
+  const { settings, keyboardTheme, updateSettings } = useKeyboardSettings();
   const styles = useMemo(
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
@@ -103,7 +102,7 @@ export function SwapsScreen({ navigation }: ScreenProps<'Swaps'>) {
 
   const fromBox = getBoxStyle(fromKey, true);
   const toBox = getBoxStyle(toKey, Boolean(fromKey));
-  const kbTray = keyboardThemes[settings.theme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <View style={styles.screen}>
@@ -262,7 +261,7 @@ export function SwapsScreen({ navigation }: ScreenProps<'Swaps'>) {
           swaps={settings.swaps}
           showSwapLetters
           highlightedKey={fromKey}
-          theme={settings.theme}
+          theme={keyboardTheme}
           keyHeight={settings.keyHeight}
           onKey={ch => handleKeyPress(ch)}
           onToggleShuffle={() => {}}

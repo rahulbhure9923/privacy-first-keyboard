@@ -5,7 +5,8 @@ import android.os.UserManager
 import org.json.JSONObject
 
 internal data class KeyboardSettings(
-  val theme: String = "classic",
+  val theme: String = "system",
+  val customTheme: Map<String, String> = emptyMap(),
   val keyHeight: String = "normal",
   val shuffleEnabled: Boolean = true,
   val shuffleMode: String = "everyKey",
@@ -30,6 +31,7 @@ internal class SettingsStore(private val context: Context) {
     try {
       val json = JSONObject()
         .put("theme", settings.theme)
+        .put("customTheme", JSONObject(settings.customTheme))
         .put("keyHeight", settings.keyHeight)
         .put("shuffleEnabled", settings.shuffleEnabled)
         .put("shuffleMode", settings.shuffleMode)
@@ -68,18 +70,9 @@ internal class SettingsStore(private val context: Context) {
         return
       }
       val json = JSONObject(plain)
-      val swapsMap = mutableMapOf<String, String>()
-      val swapsObj = json.optJSONObject("swaps")
-      if (swapsObj != null) {
-        val keys = swapsObj.keys()
-        while (keys.hasNext()) {
-          val k = keys.next()
-          val v = swapsObj.optString(k, "")
-          if (v.isNotEmpty()) swapsMap[k] = v
-        }
-      }
       settings = KeyboardSettings(
-        theme = json.optString("theme", "classic"),
+        theme = json.optString("theme", "system"),
+        customTheme = readMap(json, "customTheme"),
         keyHeight = json.optString("keyHeight", "normal"),
         shuffleEnabled = json.optBoolean("shuffleEnabled", true),
         shuffleMode = json.optString("shuffleMode", "everyKey"),
@@ -88,11 +81,19 @@ internal class SettingsStore(private val context: Context) {
         keyPopup = json.optBoolean("keyPopup", false),
         keySound = json.optBoolean("keySound", false),
         numberRow = json.optBoolean("numberRow", false),
-        swaps = swapsMap,
+        swaps = readMap(json, "swaps"),
       )
       lastRaw = raw
     } catch (_: Exception) {
       // Keep current settings if JSON is malformed
     }
+  }
+
+  private fun readMap(json: JSONObject, name: String): Map<String, String> {
+    val saved = json.optJSONObject(name) ?: return emptyMap()
+    return saved.keys().asSequence()
+      .map { it to saved.optString(it, "") }
+      .filter { it.second.isNotEmpty() }
+      .toMap()
   }
 }

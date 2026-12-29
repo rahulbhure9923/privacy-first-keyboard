@@ -195,8 +195,8 @@ export function getTheme(isDark: boolean): AppTheme {
   return isDark ? darkTheme : lightTheme;
 }
 
-/** The six keyboard themes on the Themes page. */
-export type KeyboardTheme = {
+/** The keyboard themes on the Themes page. */
+type KeyboardColors = {
   tray: string;
   key: string;
   text: string;
@@ -205,13 +205,76 @@ export type KeyboardTheme = {
   activeText: string;
 };
 
+export type KeyboardTheme = KeyboardColors & {
+  /** Path of the background photo, only in the user's own theme. */
+  photo?: string;
+  /** Photo width divided by its height. */
+  photoRatio?: number;
+  /** Which part of the photo stays when it is cropped, from 0 to 1. */
+  photoPosition?: number;
+  /** How solid the keys are over a photo or on glass, from 0 to 1. */
+  keyOpacity?: number;
+  /** Glass keys over a soft blend of the colors, or over a blurred photo. */
+  glass?: boolean;
+};
+
+export type KeyboardColorName = keyof KeyboardColors;
+
 export const keyboardThemes = {
   classic: { tray: '#E3DACC', key: '#FFFFFF', text: '#241B14', specialKey: '#F1EAE0', activeKey: '#2A1E16', activeText: '#FFF8EE' },
   paper: { tray: '#F8F5F0', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#7A4A1D', activeText: '#FFF8EE' },
   amber: { tray: '#B9731F', key: '#FFF8EE', text: '#241B14', specialKey: '#E3DACC', activeKey: '#2A1E16', activeText: '#FFF8EE' },
   cocoa: { tray: '#7A4A1D', key: '#F1EAE0', text: '#241B14', specialKey: '#E3DACC', activeKey: '#2A1E16', activeText: '#FFF8EE' },
-  night: { tray: '#17120E', key: '#2A1E16', text: '#F4ECE2', specialKey: '#211A15', activeKey: '#C27A26', activeText: '#17120E' },
+  night: { tray: '#17120E', key: '#2A1E16', text: '#F4ECE2', specialKey: '#211A15', activeKey: '#E3DACC', activeText: '#17120E' },
   contrast: { tray: '#241B14', key: '#FFFFFF', text: '#241B14', specialKey: '#E3DACC', activeKey: '#C27A26', activeText: '#17120E' },
+  graphite: { tray: '#1E1F22', key: '#35373B', text: '#F1F2F4', specialKey: '#2A2C30', activeKey: '#A8C7FA', activeText: '#10213D' },
+  black: { tray: '#000000', key: '#1C1C1C', text: '#FFFFFF', specialKey: '#101010', activeKey: '#FFFFFF', activeText: '#000000' },
+  glass: { tray: '#A9C4F5', key: '#FFFFFF', text: '#14192B', specialKey: '#DCE6FA', activeKey: '#5B3FA0', activeText: '#FFFFFF', glass: true, keyOpacity: 0.45 },
 } as const satisfies Record<string, KeyboardTheme>;
 
 export type KeyboardThemeName = keyof typeof keyboardThemes;
+
+/** 'system' follows the phone, 'custom' is the user's own theme. */
+export type KeyboardThemeChoice = KeyboardThemeName | 'system' | 'custom';
+
+export function themeLabel(choice: KeyboardThemeChoice): string {
+  return choice === 'custom'
+    ? 'My theme'
+    : choice.charAt(0).toUpperCase() + choice.slice(1);
+}
+
+/** How bright a color looks, from 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Lays a see-through color over another one. */
+export function mix(over: string, under: string, opacity: number): string {
+  const parts = [1, 3, 5].map(i => {
+    const [a, b] = [over, under].map(hex => parseInt(hex.slice(i, i + 2), 16));
+    return Math.round(a * opacity + b * (1 - opacity))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${parts.join('')}`;
+}
+
+/** How strong the highlight color glows behind glass keys. */
+export const GLASS_GLOW = 0.45;
+
+/** The bright line around a glass key. */
+export function glassRim(text: string): string {
+  return luminance(text) > 0.5
+    ? 'rgba(255,255,255,0.25)'
+    : 'rgba(255,255,255,0.6)';
+}
+
+/** The WCAG contrast score of two colors, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
+}

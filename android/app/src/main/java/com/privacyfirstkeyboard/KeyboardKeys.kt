@@ -1,9 +1,11 @@
 package com.privacyfirstkeyboard
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -44,6 +46,7 @@ internal class KeyboardKeys(
   private var symLabelView: TextView? = null
   private var globeKeyView: FrameLayout? = null
   private var globeLabelView: TextView? = null
+  private var enterKeyView: FrameLayout? = null
 
   private fun dp(value: Float): Int = context.dp(value)
 
@@ -59,6 +62,7 @@ internal class KeyboardKeys(
     symLabelView = null
     globeKeyView = null
     globeLabelView = null
+    enterKeyView = null
   }
 
   fun update() {
@@ -82,7 +86,7 @@ internal class KeyboardKeys(
       it.text = if (state.sym) "abc" else "123"
       (it.parent as View).contentDescription = it.text
     }
-    val t = themeFor(store.settings.theme)
+    val t = themeFor(context, store.settings)
     updateToggle(shuffleToggleViews, state.shuffleOn, t)
     updateToggle(swapsToggleViews, state.swapsOn, t)
     (shiftKeyView?.background as? GradientDrawable)?.setColor(
@@ -99,6 +103,29 @@ internal class KeyboardKeys(
       state.sym -> if (state.symPage2) "Numbers" else "More symbols"
       state.capsLock -> "Caps lock on"
       else -> "Shift"
+    }
+    updateEnterKey()
+  }
+
+  private fun updateEnterKey() {
+    val (icon, name) = when (enterAction()) {
+      EditorInfo.IME_ACTION_SEARCH -> R.drawable.ic_key_search to "Search"
+      EditorInfo.IME_ACTION_SEND -> R.drawable.ic_key_send to "Send"
+      EditorInfo.IME_ACTION_GO -> R.drawable.ic_key_next to "Go"
+      EditorInfo.IME_ACTION_NEXT -> R.drawable.ic_key_next to "Next"
+      EditorInfo.IME_ACTION_DONE -> R.drawable.ic_key_done to "Done"
+      else -> R.drawable.ic_key_enter to "Enter"
+    }
+    (enterKeyView?.getChildAt(0) as? ImageView)?.setImageResource(icon)
+    enterKeyView?.contentDescription = name
+  }
+
+  // What the text box wants Enter to do. Null when it should be a plain Enter.
+  private fun enterAction(): Int? {
+    val imeOptions = context.currentInputEditorInfo?.imeOptions ?: 0
+    if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+    return (imeOptions and EditorInfo.IME_MASK_ACTION).takeIf {
+      it != EditorInfo.IME_ACTION_NONE && it != EditorInfo.IME_ACTION_UNSPECIFIED
     }
   }
 
@@ -118,6 +145,22 @@ internal class KeyboardKeys(
       store.save { copy(swapsEnabled = state.swapsOn) }
     }
 
+  fun buildThemesButton(t: ThemeColors): View =
+    buildTopToggle(R.drawable.ic_key_theme, "Themes", false, t, {}) { openApp("themes") }
+
+  fun buildSettingsButton(t: ThemeColors): View =
+    buildTopToggle(R.drawable.ic_key_settings, "Settings", false, t, {}) { openApp("menu") }
+
+  // App.tsx turns the link into a screen.
+  private fun openApp(screen: String) {
+    val link = Uri.parse("privacykeyboard://$screen")
+    context.requestHideSelf(0)
+    context.startActivity(
+      Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+  }
+
   fun buildCharKey(
     index: Int,
     width: Int,
@@ -136,6 +179,7 @@ internal class KeyboardKeys(
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = if (state.isPad()) 24f else 21f,
       rightMargin = rightMargin,
       dotColor = t.dot,
@@ -213,6 +257,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 19f,
       rightMargin = rightMargin,
       pressOnDown = true,
@@ -236,6 +281,7 @@ internal class KeyboardKeys(
       bgColor = if (state.shift) t.activeKey else t.specialKey,
       textColor = if (state.shift) t.activeText else t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_shift,
@@ -283,6 +329,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
       onCreated = { _, tv, _ -> symLabelView = tv },
@@ -301,6 +348,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 16f,
       rightMargin = rightMargin,
       iconRes = R.drawable.ic_key_globe,
@@ -335,6 +383,7 @@ internal class KeyboardKeys(
       bgColor = t.key,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
       weight = 1f,
@@ -362,6 +411,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = rightMargin,
       contentDesc = contentDesc,
@@ -378,6 +428,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 19f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_backspace,
@@ -396,22 +447,19 @@ internal class KeyboardKeys(
       bgColor = t.activeKey,
       textColor = t.activeText,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 20f,
       rightMargin = 0,
       iconRes = R.drawable.ic_key_enter,
       iconSizeDp = 22f,
       contentDesc = "Enter",
+      onCreated = { key, _, _ -> enterKeyView = key },
     ) {
       val ic = context.currentInputConnection
       if (ic != null) {
-        val imeOptions = context.currentInputEditorInfo?.imeOptions ?: 0
-        val imeAction = imeOptions and EditorInfo.IME_MASK_ACTION
-        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        if (!noEnterAction &&
-          imeAction != EditorInfo.IME_ACTION_NONE &&
-          imeAction != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
-          ic.performEditorAction(imeAction)
+        val action = enterAction()
+        if (action != null) {
+          ic.performEditorAction(action)
         } else {
           ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
           ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
@@ -434,6 +482,7 @@ internal class KeyboardKeys(
       bgColor = t.specialKey,
       textColor = t.text,
       edgeColor = t.edge,
+      rimColor = t.rim,
       fontSizeSp = 15f,
       rightMargin = rightMargin,
     ) {
@@ -454,6 +503,7 @@ internal class KeyboardKeys(
     val bg = GradientDrawable().apply {
       setColor(if (active) t.activeKey else t.specialKey)
       cornerRadius = dp(9f).toFloat()
+      setStroke(dp(1f), t.rim)
     }
     val btn = FrameLayout(context).apply {
       background = bg

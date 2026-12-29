@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -9,9 +9,11 @@ import {
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBar } from '../components/AppBar';
+import { SecondaryButton } from '../components/Buttons';
 import { Icon } from '../components/Icon';
 import { KeyboardPreview } from '../components/KeyboardPreview';
 import { SwitchRow } from '../components/SwitchRow';
+import { ThemePhoto } from '../components/ThemePhoto';
 import { TryField } from '../components/TryField';
 import {
   DEFAULT_KEY_ORDER,
@@ -23,8 +25,10 @@ import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
   keyboardThemes,
+  themeLabel,
   useAppTheme,
   type AppTheme,
+  type KeyboardTheme,
   type KeyboardThemeName,
 } from '../theme';
 
@@ -35,6 +39,8 @@ const THEME_LIST: { key: KeyboardThemeName; label: string }[] = [
   { key: 'cocoa', label: 'Cocoa' },
   { key: 'night', label: 'Night' },
   { key: 'contrast', label: 'Contrast' },
+  { key: 'graphite', label: 'Graphite' },
+  { key: 'black', label: 'Black' },
 ];
 
 const KEY_HEIGHTS: { key: KeyHeight; label: string }[] = [
@@ -46,15 +52,94 @@ const KEY_HEIGHTS: { key: KeyHeight; label: string }[] = [
 export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { settings, updateSettings } = useKeyboardSettings();
+  const { settings, keyboardTheme, updateSettings } = useKeyboardSettings();
   const realKeyboard = useRealKeyboard();
+  const [tileWidths, setTileWidths] = useState({ glass: 0, custom: 0 });
   const styles = useMemo(
     () => makeStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
   );
 
-  const currentName =
-    THEME_LIST.find(t => t.key === settings.theme)?.label ?? 'Classic';
+  const renderKeys = (kt: KeyboardTheme) => {
+    // Two more hex digits make the key half see-through.
+    const keyColor = (hex: string) => (kt.glass ? `${hex}80` : hex);
+    return (
+      <>
+        <View
+          style={[
+            styles.miniKey,
+            { backgroundColor: keyColor(kt.key) },
+          ]}
+        >
+          <Text
+            maxFontSizeMultiplier={1.0}
+            style={[styles.miniKeyText, { color: kt.text }]}
+          >
+            a
+          </Text>
+        </View>
+        <View style={[styles.miniKey, { backgroundColor: keyColor(kt.specialKey) }]} />
+        <View style={[styles.miniKey, { backgroundColor: kt.activeKey }]} />
+      </>
+    );
+  };
+
+  const renderThemeLabel = (label: string, selected: boolean) => (
+    <View style={styles.themeLabelRow}>
+      {selected ? (
+        <Icon
+          name="check"
+          color={theme.colors.secondary}
+          size={15}
+          strokeWidth={3}
+        />
+      ) : null}
+      <Text
+        variant="labelSmall"
+        maxFontSizeMultiplier={1.3}
+        style={[styles.themeLabel, selected && styles.themeLabelSelected]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+
+  // Tiles that can show a photo or glass, on their own row below the plain ones.
+  const renderBackgroundTile = (
+    choice: 'glass' | 'custom',
+    kt: KeyboardTheme,
+  ) => {
+    const selected = settings.theme === choice;
+    return (
+      <Pressable
+        onPress={() => updateSettings({ theme: choice })}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel={themeLabel(choice)}
+        style={choice === 'custom' ? styles.myThemeItem : styles.glassItem}
+      >
+        <View
+          style={[styles.swatchOuter, selected && styles.swatchOuterSelected]}
+        >
+          <View
+            onLayout={e => {
+              const { width } = e.nativeEvent.layout;
+              setTileWidths(prev => ({ ...prev, [choice]: width }));
+            }}
+            style={[
+              styles.swatchBox,
+              { backgroundColor: kt.tray },
+              !selected && styles.swatchUnselectedBorder,
+            ]}
+          >
+            <ThemePhoto theme={kt} width={tileWidths[choice]} height={58} />
+            {renderKeys(kt)}
+          </View>
+        </View>
+        {renderThemeLabel(themeLabel(choice), selected)}
+      </Pressable>
+    );
+  };
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
@@ -70,8 +155,10 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
           maxFontSizeMultiplier={1.3}
           style={styles.intro}
         >
-          <Text style={styles.introBold}>{currentName} is on.</Text> Tap a
-          theme and your keyboard changes right away.
+          <Text style={styles.introBold}>{themeLabel(settings.theme)} is on.</Text>{' '}
+          {settings.theme === 'system'
+            ? 'It follows your phone’s light or dark mode.'
+            : 'Tap a theme and your keyboard changes right away.'}
         </Text>
 
         {realKeyboard ? <TryField /> : null}
@@ -81,6 +168,39 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
           accessibilityLabel="Colors"
           style={styles.themeGrid}
         >
+          <Pressable
+            onPress={() => updateSettings({ theme: 'system' })}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: settings.theme === 'system' }}
+            accessibilityLabel="System, follows your phone"
+            style={styles.themeItem}
+          >
+            <View
+              style={[
+                styles.swatchOuter,
+                settings.theme === 'system' && styles.swatchOuterSelected,
+              ]}
+            >
+              <View style={styles.systemSwatch}>
+                {[keyboardThemes.classic, keyboardThemes.night].map(kt => (
+                  <View
+                    key={kt.tray}
+                    style={[styles.systemHalf, { backgroundColor: kt.tray }]}
+                  >
+                    <View style={[styles.miniKey, { backgroundColor: kt.key }]}>
+                      <Text
+                        maxFontSizeMultiplier={1.0}
+                        style={[styles.miniKeyText, { color: kt.text }]}
+                      >
+                        a
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+            {renderThemeLabel('System', settings.theme === 'system')}
+          </Pressable>
           {THEME_LIST.map(item => {
             const kt = keyboardThemes[item.key];
             const selected = settings.theme === item.key;
@@ -106,55 +226,28 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
                       !selected && styles.swatchUnselectedBorder,
                     ]}
                   >
-                    <View
-                      style={[styles.miniKey, { backgroundColor: kt.key }]}
-                    >
-                      <Text
-                        maxFontSizeMultiplier={1.0}
-                        style={[styles.miniKeyText, { color: kt.text }]}
-                      >
-                        a
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.miniKey,
-                        { backgroundColor: kt.specialKey },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.miniKey,
-                        { backgroundColor: kt.activeKey },
-                      ]}
-                    />
+                    {renderKeys(kt)}
                   </View>
                 </View>
 
-                <View style={styles.themeLabelRow}>
-                  {selected ? (
-                    <Icon
-                      name="check"
-                      color={theme.colors.secondary}
-                      size={15}
-                      strokeWidth={3}
-                    />
-                  ) : null}
-                  <Text
-                    variant="labelSmall"
-                    maxFontSizeMultiplier={1.3}
-                    style={[
-                      styles.themeLabel,
-                      selected && styles.themeLabelSelected,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </View>
+                {renderThemeLabel(item.label, selected)}
               </Pressable>
             );
           })}
+          {renderBackgroundTile('glass', keyboardThemes.glass)}
+          {settings.customTheme
+            ? renderBackgroundTile('custom', settings.customTheme)
+            : null}
         </View>
+
+        <SecondaryButton
+          label={
+            settings.theme === 'custom'
+              ? 'Edit my theme'
+              : 'Create your own theme'
+          }
+          onPress={() => navigation.navigate('CreateTheme')}
+        />
 
         <View style={styles.section}>
           <Text
@@ -217,13 +310,18 @@ export function ThemesScreen({ navigation }: ScreenProps<'Themes'>) {
       </ScrollView>
 
       {realKeyboard === false ? (
-        <View style={styles.kbWrap}>
+        <View
+          style={[
+            styles.kbWrap,
+            { backgroundColor: keyboardTheme.tray },
+          ]}
+        >
           <KeyboardPreview
             order={DEFAULT_KEY_ORDER}
             shuffleOn={false}
             swapsOn={false}
             swaps={settings.swaps}
-            theme={settings.theme}
+            theme={keyboardTheme}
             keyHeight={settings.keyHeight}
             onKey={() => {}}
             onToggleShuffle={() => {}}
@@ -270,6 +368,28 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
       alignItems: 'stretch',
       gap: 6,
     },
+    // Side by side, or full width when Glass is alone.
+    glassItem: {
+      flexGrow: 1,
+      flexBasis: '31.4%',
+      gap: 6,
+    },
+    myThemeItem: {
+      flexGrow: 2,
+      flexBasis: '60%',
+      gap: 6,
+    },
+    systemSwatch: {
+      height: 58,
+      borderRadius: 11,
+      flexDirection: 'row',
+      overflow: 'hidden',
+    },
+    systemHalf: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     swatchOuter: {
       borderRadius: 14,
       padding: 2,
@@ -282,6 +402,7 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
     swatchBox: {
       height: 58,
       borderRadius: 11,
+      overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -344,7 +465,6 @@ const makeStyles = (theme: AppTheme, topInset: number, bottomInset: number) =>
       fontWeight: 'normal',
     },
     kbWrap: {
-      backgroundColor: keyboardThemes[theme.dark ? 'night' : 'classic'].tray,
       paddingBottom: bottomInset,
     },
   });

@@ -22,7 +22,6 @@ import { useRealKeyboard } from '../hooks/useRealKeyboard';
 import type { ScreenProps } from '../navigation/types';
 import {
   FontFamily,
-  keyboardThemes,
   useAppTheme,
   type AppTheme,
 } from '../theme';
@@ -47,7 +46,7 @@ const SHUFFLE_OPTIONS: {
 export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { settings, updateSettings } = useKeyboardSettings();
+  const { settings, keyboardTheme, updateSettings } = useKeyboardSettings();
   const realKeyboard = useRealKeyboard();
   const styles = useMemo(
     () => makeStyles(theme, insets.top),
@@ -96,7 +95,7 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
     beforeOrder.slice(19).split(''),
   ];
 
-  const kbTray = keyboardThemes[settings.theme].tray;
+  const kbTray = keyboardTheme.tray;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
@@ -235,7 +234,7 @@ export function ShuffleScreen({ navigation }: ScreenProps<'Shuffle'>) {
             swapsOn={false}
             swaps={settings.swaps}
             highlightedKey={settings.shuffleEnabled ? lastKey : null}
-            theme={settings.theme}
+            theme={keyboardTheme}
             keyHeight={settings.keyHeight}
             onKey={ch => {
               if (
